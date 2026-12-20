@@ -206,7 +206,14 @@ def add_comment(member_id: str, data: dict):
 
 
 @router.delete("/comment/{member_id}/{index}")
-def delete_comment(member_id: str, index: int):
+def delete_comment(
+    
+    member_id: str, 
+    index: int,
+
+   admin=Depends(admin_required)
+    
+    ):
 
     hidden = db.team_hidden.find_one(
         {"member_id": member_id}

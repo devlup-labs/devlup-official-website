@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 from typing import List, Optional
+from typing import Literal
 
 
 #  Contribution Model
@@ -15,8 +16,8 @@ class Member(BaseModel):
     member_name: str
     member_image: str
     member_roll_number: str
-    member_designation: str
-    member_tag: str
+    member_designation: Literal["Core", "Coordinator", "Mentor", "Alumni"]
+    member_tag: List[str] = []
     member_about: str
     member_github_id: Optional[str] = None
     member_linkedin: Optional[str] = None

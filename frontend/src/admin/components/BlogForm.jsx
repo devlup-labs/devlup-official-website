@@ -98,7 +98,7 @@ useEffect(() => {
       };
 
       if (isEdit) {
-        await api.put(`/blogs/${formData.blog_id}/`, payload, config);
+        await api.put(`/blogs/${formData.blog_id}`, payload, config);
          alert("Blog successfully updated!");
       } else {
         await api.post('/blogs/', payload, config);

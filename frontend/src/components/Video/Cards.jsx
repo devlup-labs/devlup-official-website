@@ -309,13 +309,38 @@ export default function Cards({ videos: propVideos }) {
 
         /* DESKTOP LAYOUT */
         <div className="relative w-full h-screen overflow-hidden">
+{selectedId !== null && (
+            <>
+              {/* Blur backdrop */}
+              <div
+                className="fixed inset-0 bg-black/70 backdrop-blur-md z-[90000]"
+                onClick={() => setSelectedId(null)}
+              />
 
-          {selectedId !== null && (
-            <div
-              className="fixed inset-0 bg-black/70 backdrop-blur-md z-[90000]"
-              onClick={() => setSelectedId(null)}
-            />
+              {/* Desktop Video Player Modal */}
+              <div className="fixed inset-0 z-[99999] flex items-center justify-center p-6 pointer-events-none">
+                <div
+                  className="w-full max-w-4xl aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/10 pointer-events-auto"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <iframe
+                    width="100%"
+                    height="100%"
+                    src={`https://www.youtube.com/embed/${
+                      cards.find((c) => c.id === selectedId)?.videoId
+                    }?autoplay=1&modestbranding=1&rel=0`}
+                    title="YouTube video player"
+                    frameBorder="0"
+                    allow="autoplay; encrypted-media; picture-in-picture"
+                    allowFullScreen
+                    className="w-full h-full"
+                  />
+                </div>
+              </div>
+            </>
           )}
+
+          
 
           {cards.map((card) => {
 

@@ -4,12 +4,12 @@ import api from "./axios";
 export const getHomeData = () => api.get("/home");
 
 // ==================== CONTACT ====================
-export const postContact = (data) => api.post("/contact", data);
+export const postContact = (data) => api.post("/contact/", data);
 
 // BLOGS
-export const getBlogs = () => api.get("/blogs");
+export const getBlogs = () => api.get("/blogs/");
 export const getBlogById = (id) => api.get(`/blogs/${id}`); //OPTIONAL
-export const getBlog = (blogId) => api.get(`/blogs/${blogId}/`);
+export const getBlog = (blogId) => api.get(`/blogs/${blogId}`);
 
 
 // ==================== COMMENTS ====================
@@ -20,7 +20,7 @@ export const deleteComment = (commentId) =>
 export const getAllComments = () => api.get("/comments/admin/all");
 
 // TEAM
-export const getTeam = () => api.get("/team");
+export const getTeam = () => api.get("/team/");
 
 // TEAM ADMIN
 export const getAdminTeamMember = (id) =>
@@ -30,14 +30,14 @@ export const updateHiddenMember = (id, data) =>
   api.put(`/team/hidden/${id}`, data);
 
 // VIDEOS
-export const getVideos = () => api.get("/videos");
+export const getVideos = () => api.get("/videos/");
 export const getVideoIds = () => api.get("/videos/ids");
 
 //PODCASTS
-export const getPodcasts = () => api.get("/podcasts");
+export const getPodcasts = () => api.get("/podcasts/");
 
 //TIMELINE
-export const getTimeline = () => api.get("/timeline");
+export const getTimeline = () => api.get("/timeline/");
 
 // TEST
 export const testConnection = () => api.get("/test");

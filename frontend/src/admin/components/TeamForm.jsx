@@ -106,7 +106,6 @@ const TeamForm = ({ token, initialData, onSuccess, onCancel }) => {
 
     const form = new FormData();
 
-    form.append('member_id', formData.member_id);
     form.append('member_name', formData.member_name);
 
     // only append old URL if no new file selected
@@ -121,16 +120,7 @@ const TeamForm = ({ token, initialData, onSuccess, onCancel }) => {
       formData.member_designation.trim()
     );
 
-    // FIXED TAG ARRAY
-    const formattedTags = formData.member_tag
-      .split(',')
-      .map(tag => tag.trim())
-      .filter(tag => tag !== '');
-
-    form.append(
-      'member_tag',
-      JSON.stringify(formattedTags)
-    );
+    form.append('member_tag', formData.member_tag);
 
     form.append('member_about', formData.member_about);
     form.append('member_github_id', formData.member_github_id);
@@ -195,13 +185,13 @@ const TeamForm = ({ token, initialData, onSuccess, onCancel }) => {
       } else {
 
         const response = await api.post(
-          `/team`,
+          `/team/`,
           form,
           config
         );
 
         targetMemberId =
-          response.data.member_id || targetMemberId;
+          response.data.member_id;
       }
 
       // HIDDEN DATA
@@ -269,22 +259,8 @@ const TeamForm = ({ token, initialData, onSuccess, onCancel }) => {
         <input
           disabled
           value={formData.member_id}
-          className="w-full p-3 bg-slate-100 border rounded-xl"
-        />
-      )}
-
-      {!isEdit && (
-        <input
-          required
+          className="w-full p-3 bg-slate-100 border border-slate-200 rounded-xl outline-none opacity-60"
           placeholder="Member ID"
-          value={formData.member_id}
-          onChange={(e)=>
-            setFormData({
-              ...formData,
-              member_id:e.target.value
-            })
-          }
-          className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none"
         />
       )}
 
@@ -353,18 +329,25 @@ const TeamForm = ({ token, initialData, onSuccess, onCancel }) => {
         className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none"
       />
 
-      <input
-        required
-        placeholder="Designation"
-        value={formData.member_designation}
-        onChange={(e)=>
-          setFormData({
-            ...formData,
-            member_designation:e.target.value
-          })
-        }
-        className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-      />
+      <select
+      required
+      value={formData.member_designation}
+      onChange={(e) =>
+        setFormData({
+          ...formData,
+          member_designation: e.target.value
+        })
+      }
+      className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+    >
+      <option value="" disabled>
+        Select Designation
+      </option>
+      <option value="Core">Core</option>
+      <option value="Coordinator">Coordinator</option>
+      <option value="Mentor">Mentor</option>
+      <option value="Alumni">Alumni</option>
+     </select>
 
       <input
         placeholder="Tags (comma separated)"

@@ -94,7 +94,7 @@ const [existingPodcastFile, setExistingPodcastFile] = useState(null);
       } else {
 
         await api.post(
-          '/podcasts',
+          '/podcasts/',
           payload,
           config
         );

@@ -45,7 +45,7 @@ const TimelineForm = ({ token, initialData, onSuccess, onCancel }) => {
       if (isEdit) {
         await api.put(`/timeline/${initialData.event_id}`, form, config);
       } else {
-        await api.post('/timeline', form, config);
+        await api.post('/timeline/', form, config);
       }
 
       onSuccess();

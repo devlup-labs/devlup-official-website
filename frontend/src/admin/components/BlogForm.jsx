@@ -64,9 +64,7 @@ useEffect(() => {
       const payload = new FormData();
 
       payload.append("blog_title", formData.blog_title);
-      if (formData.blog_subtitle.trim()) {
-        payload.append("blog_subtitle", formData.blog_subtitle);
-      }
+      payload.append("blog_subtitle", formData.blog_subtitle.trim());
       payload.append("blog_author", formData.blog_author);
       payload.append("blog_author_instagram", formData.blog_author_instagram.trim());
       payload.append("blog_author_github", formData.blog_author_github.trim());
@@ -105,8 +103,13 @@ useEffect(() => {
       console.error("Status:", err.response?.status);
       console.error("Message:", err.message);
 
+      const detail = err.response?.data?.detail;
+      const formattedDetail = Array.isArray(detail)
+        ? detail.map((d) => d.msg || JSON.stringify(d)).join(", ")
+        : detail;
+
       alert(
-        err.response?.data?.detail ||
+        formattedDetail ||
         err.response?.data?.message ||
         err.message ||
         "Error saving blog."

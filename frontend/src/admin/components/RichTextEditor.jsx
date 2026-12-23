@@ -84,7 +84,11 @@ const RichTextEditor = ({ value = "", onChange, token }) => {
       }
     } catch (err) {
       console.error("Inline image upload error:", err);
-      alert(err.response?.data?.detail || "Failed to upload image.");
+      const detail = err.response?.data?.detail;
+      const msg = Array.isArray(detail)
+        ? detail.map((d) => d.msg || JSON.stringify(d)).join(", ")
+        : detail;
+      alert(msg || "Failed to upload image.");
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

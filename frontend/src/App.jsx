@@ -23,7 +23,10 @@ import Forbidden from "./admin/components/Forbidden"; // adjust path
 export const ThemeContext = createContext();
 
 function App() {
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    const savedTheme = sessionStorage.getItem("theme");
+    return savedTheme ? savedTheme === "dark" : true;
+  });
   const [token, setToken] = useState(localStorage.getItem("token")); 
    const [hamburgerOpen, setHamburgerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -32,6 +35,7 @@ function App() {
   const toggleTheme = () => setIsDarkMode((prev) => !prev);
 
   useEffect(() => {
+    sessionStorage.setItem("theme", isDarkMode ? "dark" : "light");
     document.documentElement.setAttribute(
       "data-theme",
       isDarkMode ? "dark" : "light"

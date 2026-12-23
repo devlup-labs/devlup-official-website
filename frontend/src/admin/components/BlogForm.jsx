@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from "../../api/axios";
+import RichTextEditor from "./RichTextEditor";
 
 const BlogForm = ({ token, initialData, onSuccess, onCancel }) => {
 const [formData, setFormData] = useState({
@@ -9,19 +10,17 @@ const [formData, setFormData] = useState({
   blog_tags: "",
   blog_thumbnail: "",
   blog_author: "",
+  blog_author_instagram: "",
+  blog_author_github: "",
+  blog_author_linkedin: "",
   blog_date: new Date().toISOString().split("T")[0],
-  blog_type: "internal",
   blog_content: "",
-  blog_external_url: "",
-  blog_media_url: "",
   thumbnail: null,
-  blog_media: null,
 });
 
   const isEdit = !!initialData;
    // Existing Cloudinary media
   const [existingThumbnail, setExistingThumbnail] = useState(null);
-  const [existingBlogMedia, setExistingBlogMedia] = useState(null);
 
 useEffect(() => {
   if (!initialData) return;
@@ -43,19 +42,17 @@ useEffect(() => {
     blog_tags: tagsString,
     blog_thumbnail: initialData.blog_thumbnail || "",
     blog_author: initialData.blog_author || "",
+    blog_author_instagram: initialData.blog_author_instagram || "",
+    blog_author_github: initialData.blog_author_github || "",
+    blog_author_linkedin: initialData.blog_author_linkedin || "",
     blog_date:
       initialData.blog_date ||
       new Date().toISOString().split("T")[0],
-    blog_type: initialData.blog_type || "internal",
     blog_content: initialData.blog_content || "",
-    blog_external_url: initialData.blog_external_url || "",
-    blog_media_url: initialData.blog_media_url || "",
     thumbnail: null,
-    blog_media: null,
   });
    // Existing Cloudinary media
     setExistingThumbnail(initialData.blog_thumbnail || null);
-    setExistingBlogMedia(initialData.blog_media_url || null);
 
 }, [initialData]);
 
@@ -67,27 +64,22 @@ useEffect(() => {
       const payload = new FormData();
 
       payload.append("blog_title", formData.blog_title);
-      payload.append("blog_subtitle", formData.blog_subtitle);
+      if (formData.blog_subtitle.trim()) {
+        payload.append("blog_subtitle", formData.blog_subtitle);
+      }
       payload.append("blog_author", formData.blog_author);
+      payload.append("blog_author_instagram", formData.blog_author_instagram.trim());
+      payload.append("blog_author_github", formData.blog_author_github.trim());
+      payload.append("blog_author_linkedin", formData.blog_author_linkedin.trim());
       payload.append("blog_date", formData.blog_date);
-      payload.append("blog_type", formData.blog_type);
-
       payload.append("blog_tags", formData.blog_tags);
 
       if (formData.blog_content) {
         payload.append("blog_content", formData.blog_content);
       }
 
-      if (formData.blog_external_url) {
-        payload.append("blog_external_url", formData.blog_external_url);
-      }
-
       if (formData.thumbnail) {
         payload.append("thumbnail", formData.thumbnail);
-      }
-
-      if (formData.blog_media) {
-        payload.append("blog_media", formData.blog_media);
       }
 
       const config = {
@@ -162,12 +154,11 @@ useEffect(() => {
 
       {/* Subtitle */}
       <div>
-        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Subtitle</label>
+        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Subtitle (Optional)</label>
         <input
           className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none"
           value={formData.blog_subtitle}
           onChange={(e) => setFormData({ ...formData, blog_subtitle: e.target.value })}
-          required
           placeholder="Beginner friendly guide"
         />
       </div>
@@ -186,28 +177,42 @@ useEffect(() => {
         </div>
 
         <div>
-          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Type</label>
-          <select
+          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tags</label>
+          <input
             className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-            value={formData.blog_type}
-            onChange={(e) => setFormData({ ...formData, blog_type: e.target.value })}
-            required
-          >
-            <option value="internal">Internal</option>
-            <option value="external">External</option>
-          </select>
+            value={formData.blog_tags}
+            onChange={(e) => setFormData({ ...formData, blog_tags: e.target.value })}
+            placeholder="AI, Tech, etc."
+          />
         </div>
       </div>
 
-      {/* Tags */}
-      <div>
-        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tags</label>
-        <input
-          className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-          value={formData.blog_tags}
-          onChange={(e) => setFormData({ ...formData, blog_tags: e.target.value })}
-          placeholder="AI, Tech, etc."
-        />
+      {/* Tags + Author Social Links */}
+      <div className="space-y-3">
+        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Author Social Links (Optional)</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input
+            type="url"
+            className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
+            value={formData.blog_author_instagram}
+            onChange={(e) => setFormData({ ...formData, blog_author_instagram: e.target.value })}
+            placeholder="Instagram URL"
+          />
+          <input
+            type="url"
+            className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
+            value={formData.blog_author_github}
+            onChange={(e) => setFormData({ ...formData, blog_author_github: e.target.value })}
+            placeholder="GitHub URL"
+          />
+          <input
+            type="url"
+            className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
+            value={formData.blog_author_linkedin}
+            onChange={(e) => setFormData({ ...formData, blog_author_linkedin: e.target.value })}
+            placeholder="LinkedIn URL"
+          />
+        </div>
       </div>
 
       {/* Thumbnail */}
@@ -249,76 +254,13 @@ useEffect(() => {
     
       <div>
         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Content</label>
-        <textarea
-          rows={5}
-          className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+        <RichTextEditor
           value={formData.blog_content}
-          onChange={(e) => setFormData({ ...formData, blog_content: e.target.value })}
-          required
-          placeholder="Write your blog content here..."
+          onChange={(html) => setFormData((prev) => ({ ...prev, blog_content: html }))}
+          token={token}
         />
       </div>
     
-
-      {/* Blog Media */}
-      {formData.blog_type === "internal" && (
-        <div>
-          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-            Blog Media (Optional)
-          </label>
-
-          <input
-            type="file"
-            className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-            onChange={(e) =>
-              setFormData({
-                ...formData,
-                blog_media: e.target.files[0]
-              })
-            }
-          />
-           {/* Existing Blog Media */}
-           {isEdit && existingBlogMedia && (
-            <div className="mt-2">
-
-              <p className="text-xs text-slate-500 mb-2">
-                Current Blog Media
-              </p>
-
-              <a
-                href={existingBlogMedia}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-sm text-blue-600 hover:underline break-all"
-              >
-                {existingBlogMedia}
-              </a>
-
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* External URL */}
-      {formData.blog_type === "external" && (
-        <div>
-          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-            External Blog URL
-          </label>
-
-          <input
-            className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-            value={formData.blog_external_url}
-            onChange={(e) =>
-              setFormData({
-                ...formData,
-                blog_external_url: e.target.value
-              })
-            }
-            placeholder="https://..."
-          />
-        </div>
-      )}
 
       {/* Buttons */}
       <div className="flex gap-3 mt-6">

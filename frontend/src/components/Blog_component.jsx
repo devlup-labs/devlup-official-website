@@ -2,6 +2,7 @@ import { useEffect, useRef, useMemo, useState, useContext, useLayoutEffect } fro
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faGithub, faLinkedin, faInstagram } from "@fortawesome/free-brands-svg-icons";
 import { useNavigate, useParams } from "react-router-dom";
+import DOMPurify from "dompurify";
 import { getBlogs, getBlog, getComments, postComment, deleteComment } from "../api/services.js";
 import { MessageCircle, Send, Loader, Trash2 } from "lucide-react";
 import { CiSearch } from "react-icons/ci";
@@ -53,9 +54,9 @@ export default function BlogComponent() {
         author: card.blog_author,
         date: card.blog_date,
         tags: tags,
-        instagram: "#",
-        github: "#",
-        linkedin: "#",
+        instagram: card.blog_author_instagram || "",
+        github: card.blog_author_github || "",
+        linkedin: card.blog_author_linkedin || "",
         rx: Math.cos(angle) * radius,
         ry: Math.sin(angle) * radius,
         baseScale: 0.2,
@@ -272,17 +273,21 @@ export default function BlogComponent() {
                 </div>
               ) : (
                 <div className="w-full h-full flex flex-col">
-                  <div className="relative h-20"><img src={layer.image} className="w-full h-full object-cover" /><div className="absolute inset-0 bg-black/40" /><div className="absolute right-2 top-2 text-[10px] font-bold uppercase">{layer.location}</div></div>
-                  <div className="p-3 flex flex-col h-full">
-                    <div className="flex flex-col gap-2">
-                      <h2 className="text-sm font-extrabold font-heading leading-tight">{layer.title}</h2>
-                      <div className="flex gap-2 text-[10px] opacity-80">{layer.tags.map((t, idx) => (<span key={idx}>{t}</span>))}</div>
-                      <p className="text-[10px] opacity-60">{layer.date}</p>
-                      <div><p className="text-[10px] opacity-50 uppercase">Published by:</p><p className="text-xs font-semibold">{layer.author}</p></div>
-                      <div className="flex gap-4 mt-2 text-sm opacity-80"><a href={layer.instagram} target="_blank" rel="noreferrer"><FontAwesomeIcon icon={faInstagram} /></a><a href={layer.github} target="_blank" rel="noreferrer"><FontAwesomeIcon icon={faGithub} /></a><a href={layer.linkedin} target="_blank" rel="noreferrer"><FontAwesomeIcon icon={faLinkedin} /></a></div>
+                  <div className="relative h-20 shrink-0"><img src={layer.image} className="w-full h-full object-cover" /><div className="absolute inset-0 bg-black/40" /><div className="absolute right-2 top-2 text-[10px] font-bold uppercase">{layer.location}</div></div>
+                  <div className="p-3 flex flex-col flex-1 min-h-0">
+                    <div className="flex flex-col gap-1.5 flex-1 min-h-0 overflow-y-auto pr-1 card-scrollbar">
+                      <h2 className="text-sm font-extrabold font-heading leading-tight line-clamp-2 shrink-0">{layer.title}</h2>
+                      <div className="flex flex-wrap gap-1 text-[9px] opacity-90 shrink-0">
+                        {layer.tags.map((t, idx) => (
+                          <span key={idx} className="whitespace-nowrap bg-white/15 px-1.5 py-0.5 rounded-full">{t}</span>
+                        ))}
+                      </div>
+                      <p className="text-[10px] opacity-60 shrink-0">{layer.date}</p>
+                      <div className="shrink-0"><p className="text-[10px] opacity-50 uppercase">Published by:</p><p className="text-xs font-semibold truncate">{layer.author}</p></div>
+                      <div className="flex gap-4 mt-1 text-sm opacity-80 shrink-0">{layer.instagram && <a href={layer.instagram} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><FontAwesomeIcon icon={faInstagram} /></a>}{layer.github && <a href={layer.github} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><FontAwesomeIcon icon={faGithub} /></a>}{layer.linkedin && <a href={layer.linkedin} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><FontAwesomeIcon icon={faLinkedin} /></a>}</div>
                     </div>
 
-                    <button onClick={(e) => { e.stopPropagation(); navigate(`/blogs/${layer.blog_id}`); }} className="mt-auto w-full py-1.5 text-[11px] rounded-full border border-white/20 hover:bg-white/10 transition-all duration-300">View</button>
+                    <button onClick={(e) => { e.stopPropagation(); navigate(`/blogs/${layer.blog_id}`); }} className="mt-2 shrink-0 w-full py-1.5 text-[11px] font-semibold rounded-full border border-white/30 hover:bg-white/15 transition-all duration-300">View</button>
                   </div>
                 </div>
               )}
@@ -350,17 +355,32 @@ export function BlogView() {
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
           <div className={`max-w-[92vw] rounded-2xl border px-6 py-4 md:px-8 md:py-5 shadow-2xl backdrop-blur-xl ${isDarkMode ? 'bg-black/45 border-white/10 text-white' : 'bg-white/70 border-white/60 text-slate-900'}`}>
             <h1 className="text-3xl md:text-4xl font-bold leading-tight">{blog.blog_title}</h1>
-            <p className="text-sm md:text-base opacity-90 mt-2">{blog.blog_subtitle}</p>
+            {blog.blog_subtitle && (
+              <p className="text-sm md:text-base opacity-90 mt-2">{blog.blog_subtitle}</p>
+            )}
           </div>
         </div>
       </div>
 
       <div className={`flex-1 flex flex-col w-full px-6 md:px-16 pt-8 pb-10 backdrop-blur-md ${isDarkMode ? 'bg-black/30' : 'bg-white/50'}`}>
-        <div className="flex flex-wrap gap-2 text-sm mb-4">{tags.map((tag, i) => (<span key={i} className="opacity-100">#{tag}</span>))}</div>
+        <div className="w-full max-w-4xl mx-auto">
+          <div className="flex flex-wrap gap-2 text-sm mb-4">{tags.map((tag, i) => (<span key={i} className="opacity-100">#{tag}</span>))}</div>
 
-        <p className="text-sm opacity-100 mb-6">{blog.blog_author} • {blog.blog_date}</p>
+          <p className="text-sm opacity-100 mb-6">{blog.blog_author} • {blog.blog_date}</p>
 
-        <p className="text-sm md:text-base leading-relaxed whitespace-pre-wrap">{blog.blog_content}</p>
+          {/<[a-z][\s\S]*>/i.test(blog.blog_content || "") ? (
+            <div
+              className="blog-rich-content text-sm md:text-base w-full"
+              dangerouslySetInnerHTML={{
+                __html: DOMPurify.sanitize(blog.blog_content || ""),
+              }}
+            />
+          ) : (
+            <p className="text-sm md:text-base leading-relaxed whitespace-pre-wrap w-full">
+              {blog.blog_content}
+            </p>
+          )}
+        </div>
 
         <div className={`mt-12 pt-8 border-t ${isDarkMode ? 'border-white/10' : 'border-black/10'}`}>
           <h2 className="text-lg mb-4 flex gap-2 items-center"><MessageCircle size={18} />Comments ({comments.length})</h2>

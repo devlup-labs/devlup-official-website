@@ -367,4 +367,101 @@
   .smooth-scroll {
     -webkit-overflow-scrolling: touch;
   }
+
+  .card-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+  }
+
+  .card-scrollbar::-webkit-scrollbar {
+    width: 3px;
+  }
+
+  .card-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .card-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.35);
+    border-radius: 9999px;
+  }
+
+  .card-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.6);
+  }
+}
+
+/* Rich text blog content (TipTap editor + BlogView) */
+.blog-rich-content {
+  line-height: 1.75;
+  word-break: break-word;
+}
+.blog-rich-content h1,
+.blog-rich-content h2,
+.blog-rich-content h3 {
+  font-weight: 700;
+  line-height: 1.3;
+  margin-top: 1.25em;
+  margin-bottom: 0.5em;
+}
+.blog-rich-content h1 { font-size: 1.75rem; }
+.blog-rich-content h2 { font-size: 1.4rem; }
+.blog-rich-content h3 { font-size: 1.15rem; }
+.blog-rich-content p {
+  margin-bottom: 0.85em;
+}
+.blog-rich-content ul,
+.blog-rich-content ol {
+  padding-left: 1.5rem;
+  margin-bottom: 0.85em;
+}
+.blog-rich-content ul { list-style-type: disc; }
+.blog-rich-content ol { list-style-type: decimal; }
+.blog-rich-content blockquote {
+  border-left: 3px solid currentColor;
+  opacity: 0.85;
+  padding-left: 1rem;
+  margin: 1rem 0;
+  font-style: italic;
+}
+.blog-rich-content pre {
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  padding: 0.9rem 1rem;
+  border-radius: 0.75rem;
+  overflow-x: auto;
+  margin: 1rem 0;
+  font-size: 0.875rem;
+}
+.blog-rich-content code {
+  background: rgba(100, 116, 139, 0.2);
+  padding: 0.15em 0.35em;
+  border-radius: 0.25rem;
+  font-size: 0.9em;
+}
+.blog-rich-content pre code {
+  background: transparent;
+  padding: 0;
+}
+.blog-rich-content a {
+  text-decoration: underline;
+  color: #38bdf8;
+}
+.blog-rich-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  margin: 1rem auto;
+  display: block;
+}
+.blog-rich-content .ProseMirror {
+  outline: none;
+  min-height: 220px;
+}
+.blog-rich-content .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #94a3b8;
+  pointer-events: none;
+  height: 0;
 }

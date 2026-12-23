@@ -6,14 +6,30 @@ import { faEnvelope } from '@fortawesome/free-regular-svg-icons';
 import { getTeam } from "../api/services";
 import { CiSearch } from "react-icons/ci";
 import { FaTags } from "react-icons/fa";
+import { User } from "lucide-react";
 import { ThemeContext } from "../App";
 
 const Tile = React.memo(({ tile, TILE_SIZE, openTile, tileRefs, isActive, focusProgress }) => {
   const navigate = useNavigate();
+  const { isDarkMode } = useContext(ThemeContext);
   const [imageLoaded, setImageLoaded] = useState(false);
+  const [imageError, setImageError] = useState(false);
   const [profileImageLoaded, setProfileImageLoaded] = useState(false);
+  const [profileImageError, setProfileImageError] = useState(false);
   const showProfileUI = isActive && focusProgress > 0.8;
   const handleViewProfile = (e) => { e.stopPropagation(); navigate(`/portfolio/${tile.memberId}`); };
+
+  const getInitials = (name = "") =>
+    name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0].toUpperCase())
+      .join("") || "?";
+
+  const hasValidImage = Boolean(tile.profileImage) && !imageError;
+  const hasValidProfileImage = Boolean(tile.profileImage) && !profileImageError;
 
   const getBorderColor = (designation = "") => {
     const role = designation.toLowerCase();
@@ -29,8 +45,21 @@ const Tile = React.memo(({ tile, TILE_SIZE, openTile, tileRefs, isActive, focusP
       <div onClick={(e) => { e.stopPropagation(); if (!tile.isEmpty) openTile(tile.id); }} className={`relative flex flex-col items-center justify-center transition-colors duration-500 ${isActive ? "rounded-full" : "rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] backdrop-blur-md"}`} style={{ width: TILE_SIZE, height: TILE_SIZE, backfaceVisibility: "hidden", border: `3px solid ${tile.isEmpty ? "#E5E7EB" : getBorderColor(tile.designation)}`, boxShadow: tile.isEmpty ? "none" : `0 0 10px ${getBorderColor(tile.designation)}80` }}>
 
         <div className={`absolute inset-0 rounded-full overflow-hidden transition-opacity duration-500 ${isActive ? 'opacity-0' : 'opacity-100'}`}>
-          {!imageLoaded && (<div className="w-full h-full flex items-center justify-center bg-gray-700"><div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div></div>)}
-          <img src={tile.isEmpty ? "https://static.vecteezy.com/system/resources/previews/036/280/651/non_2x/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg" : tile.profileImage} alt={tile.name || "default"} className="w-full h-full object-cover" onLoad={() => setImageLoaded(true)} onError={() => setImageLoaded(true)} />
+          {tile.isEmpty ? (
+            <div className={`w-full h-full flex items-center justify-center transition-colors duration-500 ${isDarkMode ? "bg-slate-800/70 text-slate-400" : "bg-slate-200/80 text-slate-500"}`}>
+              <User size={TILE_SIZE * 0.42} strokeWidth={1.5} />
+            </div>
+          ) : hasValidImage ? (
+            <>
+              {!imageLoaded && (<div className={`w-full h-full flex items-center justify-center ${isDarkMode ? "bg-slate-800" : "bg-slate-200"}`}><div className={`animate-spin rounded-full h-6 w-6 border-b-2 ${isDarkMode ? "border-white" : "border-slate-700"}`}></div></div>)}
+              <img src={tile.profileImage} alt={tile.name} className="w-full h-full object-cover" onLoad={() => setImageLoaded(true)} onError={() => { setImageError(true); setImageLoaded(true); }} />
+            </>
+          ) : (
+            <div className={`w-full h-full flex flex-col items-center justify-center font-bold select-none px-1 text-center transition-colors duration-500 ${isDarkMode ? "bg-slate-900 text-sky-300" : "bg-slate-100 text-slate-900"}`}>
+              <span className="text-xl md:text-2xl tracking-wide">{getInitials(tile.name)}</span>
+              <span className={`text-[9px] font-medium truncate w-full px-2 mt-0.5 ${isDarkMode ? "text-white/70" : "text-slate-600"}`}>{tile.name}</span>
+            </div>
+          )}
         </div>
 
         {isActive && !tile.isEmpty && (
@@ -39,8 +68,16 @@ const Tile = React.memo(({ tile, TILE_SIZE, openTile, tileRefs, isActive, focusP
               <div className="flex flex-col items-center w-full px-8 animate-in fade-in zoom-in duration-300">
                 <div className="flex flex-row items-center gap-4 mb-4 w-full">
                   <div className="w-24 h-24 md:w-32 md:h-32 rounded-full border-2 border-white/40 overflow-hidden shadow-lg shrink-0 self-start">
-                    {!profileImageLoaded && (<div className="w-full h-full flex items-center justify-center bg-gray-700"><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div></div>)}
-                    <img src={tile.profileImage} alt={tile.name} className="w-full h-full object-cover" onLoad={() => setProfileImageLoaded(true)} onError={() => setProfileImageLoaded(true)} />
+                    {hasValidProfileImage ? (
+                      <>
+                        {!profileImageLoaded && (<div className="w-full h-full flex items-center justify-center bg-gray-700"><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div></div>)}
+                        <img src={tile.profileImage} alt={tile.name} className="w-full h-full object-cover" onLoad={() => setProfileImageLoaded(true)} onError={() => { setProfileImageError(true); setProfileImageLoaded(true); }} />
+                      </>
+                    ) : (
+                      <div className={`w-full h-full flex items-center justify-center font-bold text-3xl select-none transition-colors duration-500 ${isDarkMode ? "bg-slate-900 text-sky-300" : "bg-slate-100 text-slate-900"}`}>
+                        {getInitials(tile.name)}
+                      </div>
+                    )}
                   </div>
                   <div className="flex flex-col pt-1">
                     <h2 className="text-xl md:text-2xl font-black uppercase leading-tight">{tile.name}</h2>
@@ -97,7 +134,7 @@ function TeamComponent() {
   const HORIZONTAL_WHEEL_FACTOR = isMobile ? 0.25 : 0.35;
   const HORIZONTAL_TOUCH_FACTOR = isMobile ? 0.8 : 1;
   const ROWS = 4;
-  const COLS = 14;
+  const COLS = Math.max(14, Math.ceil(members.length / ROWS));
   const TILE_SIZE = isMobile ? 120 : 160;
   const TILE_GAP = isMobile ? 20 : 30;
   const RADIUS = isMobile ? 320 : 700;
@@ -240,23 +277,25 @@ function TeamComponent() {
   const tilesData = useMemo(() => {
     const out = [];
     const angleStep = 360 / COLS;
-    const FRONT_COLS = Math.min(Math.floor(COLS / 2), Math.max(4, Math.ceil(filteredMembers.length * 1.5)));
-    const TOTAL_VISIBLE = ROWS * FRONT_COLS;
-    const startIndex = Math.floor((TOTAL_VISIBLE - filteredMembers.length) / 2);
-    let visibleCounter = 0;
+    const ACTIVE_COLS = Math.min(COLS, Math.max(4, Math.ceil(filteredMembers.length / ROWS)));
+    const ACTIVE_TOTAL = ROWS * ACTIVE_COLS;
+    const startIndex = Math.max(0, Math.floor((ACTIVE_TOTAL - filteredMembers.length) / 2));
+    let activeCounter = 0;
+
     for (let row = 0; row < ROWS; row++) {
       for (let i = 0; i < COLS; i++) {
-        const isFront = i < FRONT_COLS;
         let member = null;
-        if (isFront) {
-          if (visibleCounter >= startIndex && visibleCounter < startIndex + filteredMembers.length) member = filteredMembers[visibleCounter - startIndex];
-          visibleCounter++;
+        if (i < ACTIVE_COLS) {
+          if (activeCounter >= startIndex && activeCounter < startIndex + filteredMembers.length) {
+            member = filteredMembers[activeCounter - startIndex];
+          }
+          activeCounter++;
         }
         out.push({ id: `${row}-${i}`, ...(member || {}), isEmpty: !member, baseAngle: i * angleStep + (row % 2 ? angleStep / 2 : 0), row });
       }
     }
     return out;
-  }, [filteredMembers]);
+  }, [filteredMembers, COLS]);
 
   useEffect(() => {
     if (members.length === 0) return;
@@ -275,7 +314,7 @@ function TeamComponent() {
     scrollBaseRotationRef.current = newRotation;
     rotationRef.current = scrollBaseRotationRef.current + horizontalOffsetRef.current;
     setRotation(rotationRef.current);
-  }, [members]);
+  }, [members, COLS]);
 
   useEffect(() => {
     if (tilesData.length === 0) return;

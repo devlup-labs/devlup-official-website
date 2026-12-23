@@ -9,6 +9,7 @@ import Team from "./pages/Team.jsx";
 import Timeline from "./pages/Timeline.jsx";
 import Videos from "./pages/Videos.jsx";
 import Podcast from "./pages/Podcast.jsx";
+import { SHOW_PODCASTS } from "./config/features";
 
 import Header from "./components/Header.jsx";
 import Footer from "./components/Footer.jsx";
@@ -81,7 +82,7 @@ function App() {
               <Route path="/team" element={<Team />} />
               <Route path="/timeline" element={<Timeline />} />
               <Route path="/video" element={<Videos />} />
-              <Route path="/podcast" element={<Podcast />} />
+              <Route path="/podcast" element={SHOW_PODCASTS ? <Podcast /> : <Navigate to="/" replace />} />
               <Route path="/blogs/:id" element={<BlogView />} />
             </Route>
 

@@ -1,6 +1,7 @@
 import { useState, useContext, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ThemeContext } from "../App";
+import { SHOW_PODCASTS } from "../config/features";
 
 export default function HeaderComponent({ onClose }) {
   const { isDarkMode, toggleTheme, hamburgerOpen, setHamburgerOpen, searchOpen, setSearchOpen, filterOpen, setFilterOpen } = useContext(ThemeContext);
@@ -8,7 +9,7 @@ export default function HeaderComponent({ onClose }) {
   const navItems = [
     { name: "Blog", path: "/blog" },
     { name: "Team", path: "/team" },
-    { name: "Podcasts", path: "/podcast" },
+    ...(SHOW_PODCASTS ? [{ name: "Podcasts", path: "/podcast" }] : []),
     { name: "Videos", path: "/video" },
     { name: "Timeline", path: "/timeline" },
     { name: "Projects", path: "https://projects.devluplabs.tech/projects" },

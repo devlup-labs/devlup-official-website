@@ -4,6 +4,7 @@ import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Link } from "react-router-dom";
 import { postContact } from "../api/services";
+import { SHOW_PODCASTS } from "../config/features";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faGithub, faLinkedin, faInstagram } from "@fortawesome/free-brands-svg-icons";
@@ -81,7 +82,9 @@ const Footer = () => {
           <div className="flex justify-center gap-10 mt-8">
             <div className="flex flex-col gap-3 px-5 text-lg">
               <Link to="/blog" className="transition duration-200 hover:scale-110 origin-left">Blog</Link>
-              <Link to="/podcast" className="transition duration-200 hover:scale-110 origin-left">Podcast</Link>
+              {SHOW_PODCASTS && (
+                <Link to="/podcast" className="transition duration-200 hover:scale-110 origin-left">Podcast</Link>
+              )}
               <Link to="/team" className="transition duration-200 hover:scale-110 origin-left">Team</Link>
               <Link to="/video" className="transition duration-200 hover:scale-110 origin-left">Videos</Link>
               <Link to="/timeline" className="transition duration-200 hover:scale-110 origin-left">Timeline</Link>

@@ -108,7 +108,13 @@ const [existingPodcastFile, setExistingPodcastFile] = useState(null);
 
       console.error("Backend Error:", err.response?.data || err.message);
 
+      const detail = err.response?.data?.detail;
+      const formattedDetail = Array.isArray(detail)
+        ? detail.map((d) => d.msg || JSON.stringify(d)).join(", ")
+        : detail;
+
       alert(
+        formattedDetail ||
         err.response?.data?.message ||
         err.message ||
         "Error saving podcast."

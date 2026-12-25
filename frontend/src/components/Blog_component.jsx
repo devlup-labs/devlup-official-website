@@ -23,6 +23,7 @@ export default function BlogComponent() {
   const [selectedTags, setSelectedTags] = useState([]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [tunnelEnded, setTunnelEnded] = useState(false);
   const { hamburgerOpen, setHamburgerOpen } = useContext(ThemeContext);
 
   const layers = useMemo(() => {
@@ -59,7 +60,7 @@ export default function BlogComponent() {
         linkedin: card.blog_author_linkedin || "",
         rx: Math.cos(angle) * radius,
         ry: Math.sin(angle) * radius,
-        baseScale: 0.2,
+        baseScale: 1.2,
       };
     });
   }, [blogs, searchTerm, selectedTags]);
@@ -109,6 +110,9 @@ export default function BlogComponent() {
       if (rect.bottom < 0) progress = 1;
       else if (rect.top > viewportHeight) progress = 0;
       else progress = Math.min(Math.max(-rect.top / rect.height, 0), 1);
+
+      const isEnded = rect.bottom <= viewportHeight * 0.92;
+      setTunnelEnded((prev) => (prev !== isEnded ? isEnded : prev));
 
       const diff = progress - smoothProgress.current;
       const easing = Math.abs(diff) > 0.2 ? 0.22 : 0.12;
@@ -248,7 +252,7 @@ export default function BlogComponent() {
       </div>
 
       <section ref={sectionRef} style={{ height: sectionHeight }} className="relative bg-[var(--bg-main-gradient)] font-body">
-        <div className="fixed top-0 left-0 right-0 bottom-0 h-screen w-screen overflow-hidden pointer-events-none z-0">
+        <div className={`fixed top-0 left-0 right-0 bottom-0 h-screen w-screen overflow-hidden pointer-events-none z-0 transition-opacity duration-500 ${tunnelEnded ? "opacity-0" : "opacity-100"}`}>
           {layers.length === 0 && (
             <div className="absolute inset-0 flex items-center justify-center z-50 backdrop-blur-md bg-black/40">
               <div className="flex flex-col items-center gap-4 text-center">
@@ -295,6 +299,72 @@ export default function BlogComponent() {
           ))}
         </div>
       </section>
+
+      {/* Cinematic tunnel-to-grid landing after scroll animation finishes */}
+      {layers.length > 0 && (
+        <section className="relative z-10 min-h-screen px-6 md:px-16 pt-28 pb-20 bg-[var(--bg-main-gradient)] font-body overflow-hidden">
+          <div className="max-w-7xl mx-auto">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {layers.map((layer, idx) => (
+                <article
+                  key={layer.blog_id || layer.id}
+                  onClick={() => navigate(`/blogs/${layer.blog_id}`)}
+                  style={{
+                    transitionDelay: tunnelEnded ? `${Math.min(idx * 70, 560)}ms` : "0ms",
+                    opacity: tunnelEnded ? 1 : 0,
+                    transform: tunnelEnded
+                      ? "translateY(0) scale(1)"
+                      : "translateY(56px) scale(0.84)",
+                    filter: tunnelEnded ? "blur(0px)" : "blur(6px)",
+                  }}
+                  className="flex flex-col rounded-2xl overflow-hidden bg-[var(--bg-blog_card)] text-white border border-white/10 shadow-xl cursor-pointer transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-2xl"
+                >
+                  <div className="h-48 overflow-hidden shrink-0">
+                    <img src={layer.image} alt={layer.title} className="w-full h-full object-cover" />
+                  </div>
+                  <div className="p-5 flex flex-col flex-1 gap-3">
+                    <h3 className="text-lg font-extrabold font-heading leading-snug line-clamp-2">
+                      {layer.title}
+                    </h3>
+                    {layer.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 text-[10px] opacity-90">
+                        {layer.tags.map((t, idx) => (
+                          <span key={idx} className="whitespace-nowrap bg-white/15 px-2 py-0.5 rounded-full">
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="mt-auto pt-3 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-semibold truncate">{layer.author}</p>
+                        <p className="text-[11px] opacity-60">{layer.date}</p>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        {layer.instagram && (
+                          <a href={layer.instagram} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="opacity-80 hover:opacity-100">
+                            <FontAwesomeIcon icon={faInstagram} />
+                          </a>
+                        )}
+                        {layer.github && (
+                          <a href={layer.github} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="opacity-80 hover:opacity-100">
+                            <FontAwesomeIcon icon={faGithub} />
+                          </a>
+                        )}
+                        {layer.linkedin && (
+                          <a href={layer.linkedin} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="opacity-80 hover:opacity-100">
+                            <FontAwesomeIcon icon={faLinkedin} />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
     </>
   );
 }

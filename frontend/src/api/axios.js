@@ -1,7 +1,9 @@
 import axios from "axios";
 
-const rawBaseURL = import.meta.env.VITE_BACKEND_BASE_URL;
-const baseURL = rawBaseURL.trim().replace(/^\/+/, "");
+const baseURL = import.meta.env.VITE_BACKEND_BASE_URL?.trim().replace(/\/+$/, "");
+if (!baseURL) {
+  throw new Error("Set VITE_BACKEND_BASE_URL to the main API URL including /api/main");
+}
 
 const api = axios.create({
   baseURL,

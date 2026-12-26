@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import { ThemeContext } from "../App";
 import { Trash2 } from "lucide-react";
 import gsap from "gsap";
+import api from "../api/axios";
 
 const EXPAND_HEIGHT = 120;
 const GLOW_OFF = "0 0 0 rgba(0,0,0,0)";
@@ -39,12 +40,11 @@ export default function PortfolioComponent() {
     if (!username) return;
 
     const url = code
-      ? `http://localhost:8000/team/${username}/${code}`
-      : `http://localhost:8000/team/${username}`;
+      ? `/team/${username}/${code}`
+      : `/team/${username}`;
 
-    fetch(url)
-      .then((res) => res.json())
-      .then((data) => {
+    api.get(url)
+      .then(({ data }) => {
         let member, hidden;
         if (code) {
           member = data.member;
@@ -176,7 +176,7 @@ export default function PortfolioComponent() {
     if (!newComment.trim()) return;
 
     try {
-      await fetch(`http://localhost:8000/team/comment/${username}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ comment: newComment }) });
+      await api.post(`/team/comment/${username}`, { comment: newComment });
 
       setInfo((prev) => ({
         ...prev,
@@ -198,7 +198,7 @@ export default function PortfolioComponent() {
 
   const deleteComment = async (index) => {
     try {
-      await fetch(`http://localhost:8000/team/comment/${username}/${index}`, { method: "DELETE" });
+      await api.delete(`/team/comment/${username}/${index}`);
 
       setInfo((prev) => ({
         ...prev,

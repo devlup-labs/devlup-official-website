@@ -1,15 +1,31 @@
 import { useEffect, useRef, useMemo, useState, useContext, useLayoutEffect } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faGithub, faLinkedin, faInstagram } from "@fortawesome/free-brands-svg-icons";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useReducedMotion } from "framer-motion";
 import DOMPurify from "dompurify";
 import { getBlogs, getBlog, getComments, postComment, deleteComment } from "../api/services.js";
 import { MessageCircle, Send, Loader, Trash2 } from "lucide-react";
-import { CiSearch } from "react-icons/ci";
-import { FaTags } from "react-icons/fa";
 import { ThemeContext } from "../App";
+import Cta from "./Cta";
+import LoadState from "./LoadState";
+import TopControls from "./Video/TopControls";
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+const AUTHOR_LINKS = [
+  { key: "instagram", name: "Instagram", icon: faInstagram },
+  { key: "github", name: "GitHub", icon: faGithub },
+  { key: "linkedin", name: "LinkedIn", icon: faLinkedin },
+];
+
+function AuthorLinks({ layer }) {
+  return AUTHOR_LINKS.filter(({ key }) => layer[key]).map(({ key, name, icon }) => (
+    <a key={key} href={layer[key]} target="_blank" rel="noreferrer" aria-label={`${layer.author} on ${name} (opens in a new tab)`} onClick={(e) => e.stopPropagation()} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-black/10">
+      <FontAwesomeIcon icon={icon} />
+    </a>
+  ));
+}
 
 export default function BlogComponent() {
   const [activeCard, setActiveCard] = useState(null);
@@ -21,10 +37,13 @@ export default function BlogComponent() {
   const [searchTerm, setSearchTerm] = useState("");
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 768 : false;
   const [selectedTags, setSelectedTags] = useState([]);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [tunnelEnded, setTunnelEnded] = useState(false);
-  const { hamburgerOpen, setHamburgerOpen } = useContext(ThemeContext);
+  const [status, setStatus] = useState("loading"); // loading | ready | error
+  const [attempt, setAttempt] = useState(0);
+  const [tunnelPassed, setTunnelEnded] = useState(false);
+  const gridRef = useRef(null);
+  const reduceMotion = useReducedMotion();
+  // Without the fly-through there is nothing to wait for, so the grid shows straight away
+  const tunnelEnded = tunnelPassed || reduceMotion;
 
   const layers = useMemo(() => {
     let filteredBlogs = blogs.filter((card) => {
@@ -74,23 +93,6 @@ export default function BlogComponent() {
     });
     return Array.from(tagSet);
   }, [blogs]);
-
-  const searchInputRef = useRef(null);
-
-  useEffect(() => {
-    if (searchOpen && searchInputRef.current) searchInputRef.current.focus();
-  }, [searchOpen]);
-
-  useEffect(() => {
-    if (hamburgerOpen && (searchOpen || filterOpen)) {
-      setSearchOpen(false);
-      setFilterOpen(false);
-    }
-  }, [hamburgerOpen]);
-
-  useEffect(() => {
-    if ((searchOpen || filterOpen) && hamburgerOpen) setHamburgerOpen(false);
-  }, [searchOpen, filterOpen]);
 
   const navigate = useNavigate();
 
@@ -145,7 +147,8 @@ export default function BlogComponent() {
         const depth = i / layers.length;
         const windowSize = 0.18;
         const localProgress = (smoothProgress.current - depth) / windowSize;
-        const clamped = Math.min(localProgress, 1);
+        // The lower limit keeps distant cards small; without it the scale goes negative and they flip upside down
+        const clamped = Math.max(-0.5, Math.min(localProgress, 1));
 
         const scale = layer.baseScale + clamped * maxScale;
 
@@ -159,7 +162,7 @@ export default function BlogComponent() {
         }
 
         let blur = 0;
-        if (localProgress < 0.25) blur = Math.min(Math.round((0.25 - localProgress) * 6), 4);
+        if (i > 0 && localProgress < 0.25) blur = Math.min(Math.round((0.25 - localProgress) * 6), 4);
 
         const clickable = blur < 1.5;
 
@@ -215,69 +218,67 @@ export default function BlogComponent() {
         let blogData = res.data?.data;
         if (!blogData) blogData = res.data;
         if (!Array.isArray(blogData)) blogData = [];
-        if (blogData.length > 0) setBlogs(blogData);
-        else setBlogs([]);
+        setBlogs(blogData);
+        setStatus("ready");
       })
       .catch((err) => {
         console.error("ERROR FETCHING BLOGS:", err);
-        setBlogs([]);
+        setStatus("error");
       });
-  }, []);
+  }, [attempt]);
 
-  const sectionHeight = layers.length === 0 ? "100vh" : `${Math.max(400, layers.length * 200)}vh`;
+  const retry = () => {
+    setStatus("loading");
+    setAttempt((n) => n + 1);
+  };
 
-  // SEARCH AND FILTER CONTROLS
+  const clearFilters = () => {
+    setSearchTerm("");
+    setSelectedTags([]);
+  };
+
+  const skipToGrid = () => {
+    gridRef.current?.scrollIntoView({ behavior: "instant", block: "start" });
+    gridRef.current?.focus({ preventScroll: true });
+  };
+
+  const sectionHeight = `${Math.max(400, layers.length * 200)}vh`;
+
   return (
     <>
-      <div className="fixed left-0 right-0 z-[1001] flex gap-3 items-center justify-center w-full pointer-events-none top-0 h-[88px] bg-transparent">
-        <div className="flex items-center relative pointer-events-auto" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
-          <div className={`flex items-center bg-[var(--bg-muted)] border border-[var(--border-subtle)] rounded-full transition-all duration-500 ease-out pointer-events-auto ${searchOpen ? (isMobile ? "w-[calc(100vw-80px)] h-10 px-4 justify-start" : "w-[300px] h-10 px-4 justify-start") : "w-10 h-10 justify-center"}`} onMouseDown={(e) => e.stopPropagation()}>
-            <CiSearch className="text-white cursor-pointer shrink-0 pointer-events-auto" size={18} onClick={(e) => { e.stopPropagation(); const newState = !searchOpen; setSearchOpen(newState); if (newState && isMobile) setFilterOpen(false); }} />
-            <input ref={searchInputRef} type="text" placeholder="Search blogs..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} onMouseDown={(e) => e.stopPropagation()} className={`${searchOpen ? "w-full ml-3 opacity-100" : "w-0 opacity-0"} bg-transparent border-none outline-none text-white text-sm transition-all duration-300 pointer-events-auto`} autoComplete="off" />
-          </div>
-        </div>
+      <h1 className="sr-only">Blog</h1>
+      <TopControls searchTerm={searchTerm} setSearchTerm={setSearchTerm} selectedTags={selectedTags} setSelectedTags={setSelectedTags} tags={allTags} placeholder="Search blogs..." />
 
-        <div className="pointer-events-auto" onMouseDown={(e) => e.stopPropagation()}>
-          <div className={`flex items-center overflow-visible bg-[var(--bg-muted)] backdrop-blur-md border border-white/10 transition-all ease-in-out ${hamburgerOpen ? "duration-0" : "duration-500"} pointer-events-auto ${filterOpen ? "pr-3" : ""} rounded-full`} onMouseDown={(e) => e.stopPropagation()}>
-            <button onClick={(e) => { e.stopPropagation(); const newState = !filterOpen; setFilterOpen(newState); if (newState && isMobile) setSearchOpen(false); }} className={`flex items-center justify-center text-white w-10 h-10 md:w-auto md:px-4 transition-all duration-300 cursor-pointer pointer-events-auto`}><FaTags size={16} /><span className={`ml-2 text-xs text-white font-medium hidden md:block transition-opacity duration-300 ${filterOpen ? "opacity-100" : "opacity-100"}`}>Filters</span></button>
+      {status === "loading" && <LoadState loading title="Loading posts" />}
+      {status === "error" && (
+        <LoadState title="The posts didn't load" message="The site couldn't reach the server. Check your connection and try again." actionLabel="Try again" onAction={retry} />
+      )}
+      {status === "ready" && blogs.length === 0 && (
+        <LoadState title="No posts yet" message="New articles from the community will show up here." />
+      )}
+      {status === "ready" && blogs.length > 0 && layers.length === 0 && (
+        <LoadState title="No posts match" message="Try a different word, or clear the search and filters to see everything." actionLabel="Show all posts" onAction={clearFilters} />
+      )}
 
-            <div className={`flex items-center gap-2 transition-all ease-in-out ${hamburgerOpen ? "duration-0" : "duration-500"} pointer-events-auto ${filterOpen ? "max-w-[800px] opacity-100 ml-2" : "max-w-0 opacity-0 ml-0"} overflow-hidden`}>
-              {allTags.map((tag) => (
-                <button key={tag} onClick={(e) => { e.stopPropagation(); if (selectedTags.includes(tag)) setSelectedTags(selectedTags.filter(t => t !== tag)); else setSelectedTags([...selectedTags, tag]); }} onMouseDown={(e) => e.stopPropagation()} className={`px-3 py-1 rounded-full text-[10px] md:text-xs whitespace-nowrap transition-colors pointer-events-auto ${selectedTags.includes(tag) ? "bg-white/30 text-white font-semibold" : "text-white hover:text-white hover:bg-white/10"}`}>{tag}</button>
-              ))}
-              {selectedTags.length > 0 && (<button onClick={(e) => { e.stopPropagation(); setSelectedTags([]); }} onMouseDown={(e) => e.stopPropagation()} className="px-3 py-1 rounded-full text-[10px] md:text-xs transition-colors whitespace-nowrap pointer-events-auto text-red-300 hover:bg-white/10 hover:text-red-200 ml-2">Clear All</button>)}
-            </div>
-          </div>
-        </div>
-      </div>
-
+      {layers.length > 0 && !reduceMotion && (
       <section ref={sectionRef} style={{ height: sectionHeight }} className="relative bg-[var(--bg-main-gradient)] font-body">
         <div className={`fixed top-0 left-0 right-0 bottom-0 h-screen w-screen overflow-hidden pointer-events-none z-0 transition-opacity duration-500 ${tunnelEnded ? "opacity-0" : "opacity-100"}`}>
-          {layers.length === 0 && (
-            <div className="absolute inset-0 flex items-center justify-center z-50 backdrop-blur-md bg-black/40">
-              <div className="flex flex-col items-center gap-4 text-center">
-                <div className="w-16 h-16 border-4 border-blue-400 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
-                <p className="text-xl font-semibold text-white tracking-wide"></p>
-              </div>
-            </div>
-          )}
-
           {activeCard !== null && (<div onClick={() => setActiveCard(null)} className="absolute inset-0 bg-black/50 backdrop-blur-md z-[9000] pointer-events-auto" />)}
 
           {layers.map((layer, i) => (
-            <div key={i} ref={(el) => (cardRefs.current[i] = el)} onClick={(e) => { e.stopPropagation(); setActiveCard(i); }} style={activeCard === i ? { transform: `translate(-50%, -50%) scale(${isMobile ? 1.3 : 2})`, zIndex: 9999, filter: "blur(0px)", transition: "transform 0.35s cubic-bezier(0.22,1,0.36,1)" } : {}} className="absolute left-1/2 top-1/2 w-56 h-72 rounded-2xl overflow-hidden bg-[var(--bg-blog_card)] text-white border border-white/10 shadow-xl cursor-pointer will-change-transform pointer-events-auto">
+            <div key={i} ref={(el) => (cardRefs.current[i] = el)} onClick={(e) => { e.stopPropagation(); setActiveCard(i); }} style={activeCard === i ? { transform: `translate(-50%, -50%) scale(${isMobile ? 1.3 : 2})`, zIndex: 9999, filter: "blur(0px)", transition: "transform 0.35s cubic-bezier(0.22,1,0.36,1)" } : {}} className="absolute left-1/2 top-1/2 w-56 h-72 rounded-2xl overflow-hidden bg-[var(--bg-blog_card)] text-[var(--text-primary)] border border-white/10 shadow-xl cursor-pointer will-change-transform pointer-events-auto">
               {activeCard !== i ? (
                 <div className="w-full h-full flex flex-col">
-                  <div className="h-[25%] overflow-hidden"><img src={layer.image} className="w-full h-full object-cover" alt={layer.title} /></div>
+                  <div className="h-[25%] overflow-hidden"><img src={layer.image} className="w-full h-full object-cover" alt="" /></div>
                   <div className="h-[50%] flex flex-col items-center justify-center bg-[var(--bg-blog_card)] border-y border-white/10 px-3">
                     <p className="font-heading text-base font-bold text-center line-clamp-2 mb-2">{layer.title}</p>
-                    <p className="text-xs opacity-70 text-center">{layer.author}</p>
+                    <p className="text-xs opacity-85 text-center">{layer.author}</p>
                   </div>
-                  <div className="h-[25%] overflow-hidden"><img src={layer.image} className="w-full h-full object-cover [transform:scaleY(-1)]" alt={layer.title} /></div>
+                  <div className="h-[25%] overflow-hidden"><img src={layer.image} className="w-full h-full object-cover [transform:scaleY(-1)]" alt="" /></div>
                 </div>
               ) : (
                 <div className="w-full h-full flex flex-col">
-                  <div className="relative h-20 shrink-0"><img src={layer.image} className="w-full h-full object-cover" /><div className="absolute inset-0 bg-black/40" /><div className="absolute right-2 top-2 text-[10px] font-bold uppercase">{layer.location}</div></div>
+                  <div className="relative h-20 shrink-0"><img src={layer.image} alt="" className="w-full h-full object-cover" /><div className="absolute inset-0 bg-black/40" /></div>
                   <div className="p-3 flex flex-col flex-1 min-h-0">
                     <div className="flex flex-col gap-1.5 flex-1 min-h-0 overflow-y-auto pr-1 card-scrollbar">
                       <h2 className="text-sm font-extrabold font-heading leading-tight line-clamp-2 shrink-0">{layer.title}</h2>
@@ -288,21 +289,32 @@ export default function BlogComponent() {
                       </div>
                       <p className="text-[10px] opacity-60 shrink-0">{layer.date}</p>
                       <div className="shrink-0"><p className="text-[10px] opacity-50 uppercase">Published by:</p><p className="text-xs font-semibold truncate">{layer.author}</p></div>
-                      <div className="flex gap-4 mt-1 text-sm opacity-80 shrink-0">{layer.instagram && <a href={layer.instagram} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><FontAwesomeIcon icon={faInstagram} /></a>}{layer.github && <a href={layer.github} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><FontAwesomeIcon icon={faGithub} /></a>}{layer.linkedin && <a href={layer.linkedin} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><FontAwesomeIcon icon={faLinkedin} /></a>}</div>
+                      <div className="flex gap-1 -ml-2 text-sm shrink-0"><AuthorLinks layer={layer} /></div>
                     </div>
 
-                    <button onClick={(e) => { e.stopPropagation(); navigate(`/blogs/${layer.blog_id}`); }} className="mt-2 shrink-0 w-full py-1.5 text-[11px] font-semibold rounded-full border border-white/30 hover:bg-white/15 transition-all duration-300">View</button>
+                    <button type="button" onClick={(e) => { e.stopPropagation(); navigate(`/blogs/${layer.blog_id}`); }} className="mt-2 shrink-0 w-full py-1.5 text-[11px] font-semibold rounded-full border border-current cursor-pointer hover:bg-black/10 transition-all duration-300">Read post</button>
                   </div>
                 </div>
               )}
             </div>
           ))}
+
+          {activeCard === null && (
+            <button
+              type="button"
+              onClick={skipToGrid}
+              className={`absolute bottom-6 left-1/2 z-[8500] min-h-11 -translate-x-1/2 cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 text-base font-semibold whitespace-nowrap text-[var(--text-primary)] shadow-xl transition hover:scale-105 ${tunnelEnded ? "invisible" : "pointer-events-auto"}`}
+            >
+              Scroll to fly through, or see all posts ↓
+            </button>
+          )}
         </div>
       </section>
+      )}
 
       {/* Cinematic tunnel-to-grid landing after scroll animation finishes */}
       {layers.length > 0 && (
-        <section className="relative z-10 min-h-screen px-6 md:px-16 pt-28 pb-20 bg-[var(--bg-main-gradient)] font-body overflow-hidden">
+        <section ref={gridRef} tabIndex={-1} aria-label="All posts" className="relative z-10 min-h-screen outline-none px-6 md:px-16 pt-28 pb-20 bg-[var(--bg-main-gradient)] font-body overflow-hidden">
           <div className="max-w-7xl mx-auto">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {layers.map((layer, idx) => (
@@ -317,46 +329,30 @@ export default function BlogComponent() {
                       : "translateY(56px) scale(0.84)",
                     filter: tunnelEnded ? "blur(0px)" : "blur(6px)",
                   }}
-                  className="flex flex-col rounded-2xl overflow-hidden bg-[var(--bg-blog_card)] text-white border border-white/10 shadow-xl cursor-pointer transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-2xl"
+                  className="flex flex-col rounded-2xl overflow-hidden bg-[var(--bg-blog_card)] text-[var(--text-primary)] border border-white/10 shadow-xl cursor-pointer transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-2xl"
                 >
                   <div className="h-48 overflow-hidden shrink-0">
-                    <img src={layer.image} alt={layer.title} className="w-full h-full object-cover" />
+                    <img src={layer.image} alt="" className="w-full h-full object-cover" />
                   </div>
                   <div className="p-5 flex flex-col flex-1 gap-3">
-                    <h3 className="text-lg font-extrabold font-heading leading-snug line-clamp-2">
-                      {layer.title}
-                    </h3>
+                    <h2 className="text-lg font-extrabold font-heading leading-snug line-clamp-2">
+                      <Link to={`/blogs/${layer.blog_id}`} onClick={(e) => e.stopPropagation()}>{layer.title}</Link>
+                    </h2>
                     {layer.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 text-[10px] opacity-90">
+                      <div className="flex flex-wrap gap-1.5 text-xs">
                         {layer.tags.map((t, idx) => (
-                          <span key={idx} className="whitespace-nowrap bg-white/15 px-2 py-0.5 rounded-full">
+                          <span key={idx} className="whitespace-nowrap bg-white/15 border border-current/25 px-2 py-0.5 rounded-full">
                             {t}
                           </span>
                         ))}
                       </div>
                     )}
-                    <div className="mt-auto pt-3 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
+                    <div className="mt-auto pt-3 border-t border-white/10 flex items-center justify-between gap-2 text-sm">
                       <div className="min-w-0">
                         <p className="font-semibold truncate">{layer.author}</p>
-                        <p className="text-[11px] opacity-60">{layer.date}</p>
+                        <p className="opacity-85">{layer.date}</p>
                       </div>
-                      <div className="flex items-center gap-3 shrink-0">
-                        {layer.instagram && (
-                          <a href={layer.instagram} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="opacity-80 hover:opacity-100">
-                            <FontAwesomeIcon icon={faInstagram} />
-                          </a>
-                        )}
-                        {layer.github && (
-                          <a href={layer.github} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="opacity-80 hover:opacity-100">
-                            <FontAwesomeIcon icon={faGithub} />
-                          </a>
-                        )}
-                        {layer.linkedin && (
-                          <a href={layer.linkedin} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="opacity-80 hover:opacity-100">
-                            <FontAwesomeIcon icon={faLinkedin} />
-                          </a>
-                        )}
-                      </div>
+                      <div className="flex items-center shrink-0"><AuthorLinks layer={layer} /></div>
                     </div>
                   </div>
                 </article>
@@ -374,7 +370,9 @@ export function BlogView() {
   const { isDarkMode } = useContext(ThemeContext);
   const [blog, setBlog] = useState(null);
   const [comments, setComments] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState("loading"); // loading | ready | missing | error
+  const [attempt, setAttempt] = useState(0);
+  const navigate = useNavigate();
 
   const [commentText, setCommentText] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -387,8 +385,16 @@ export function BlogView() {
   }, [id]);
 
   useEffect(() => {
-    getBlog(id).then((res) => setBlog(res.data?.data || res.data)).finally(() => setLoading(false));
-  }, [id]);
+    getBlog(id)
+      .then((res) => {
+        setBlog(res.data?.data || res.data);
+        setStatus("ready");
+      })
+      .catch((err) => {
+        console.error("ERROR FETCHING BLOG:", err);
+        setStatus(err.response?.status === 404 ? "missing" : "error");
+      });
+  }, [id, attempt]);
 
   useEffect(() => {
     if (blog?.blog_id) {
@@ -412,18 +418,25 @@ export function BlogView() {
 
   const tags = Array.isArray(blog?.blog_tags) ? blog.blog_tags : blog?.blog_tags ? [blog.blog_tags] : [];
 
-  if (loading) return (
-    <div className={`h-screen flex items-center justify-center transition-all duration-500 ${isDarkMode ? 'text-white' : 'text-black'} bg-cover bg-fixed bg-center`} style={{ backgroundImage: isDarkMode ? "url('/bg_dark.jpeg')" : "url('/bg_light.jpeg')" }}>Loading...</div>
+  if (status === "loading") return <LoadState loading title="Loading post" />;
+  if (status === "missing") return (
+    <LoadState title="This post isn't here" message="It may have been moved or removed." actionLabel="See all posts" onAction={() => navigate("/blog")} />
   );
+  if (status === "error" || !blog) return (
+    <LoadState title="This post didn't load" message="The site couldn't reach the server. Check your connection and try again." actionLabel="Try again" onAction={() => { setStatus("loading"); setAttempt((n) => n + 1); }} />
+  );
+
+  const externalUrl = /^https?:\/\//i.test(blog.blog_external_url || "") ? blog.blog_external_url : null;
+  const externalLabel = externalUrl && /(^|\.)medium\.com$/i.test(new URL(externalUrl).hostname) ? "Read on Medium" : "Read the full article";
 
   return (
     <div className={`min-h-screen flex flex-col transition-all duration-500 ${isDarkMode ? 'text-white' : 'text-black'} bg-cover bg-fixed bg-center`} style={{ backgroundImage: isDarkMode ? "url('/bg_dark.jpeg')" : "url('/bg_light.jpeg')" }}>
 
-      <div className="relative w-full h-[220px]">
-        <img src={blog.blog_thumbnail} className="w-full h-full object-cover" />
+      <div className="relative w-full px-4 pt-[104px] pb-8">
+        <img src={blog.blog_thumbnail} alt="" className="absolute inset-0 w-full h-full object-cover" />
         <div className="absolute inset-0 bg-black/60 pointer-events-none" />
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <div className={`max-w-[92vw] rounded-2xl border px-6 py-4 md:px-8 md:py-5 shadow-2xl backdrop-blur-xl ${isDarkMode ? 'bg-black/45 border-white/10 text-white' : 'bg-white/70 border-white/60 text-slate-900'}`}>
+        <div className="relative flex flex-col items-center justify-center text-center">
+          <div className={`max-w-[92vw] rounded-2xl border px-6 py-4 md:px-8 md:py-5 shadow-2xl backdrop-blur-xl ${isDarkMode ? 'bg-black/70 border-white/10 text-white' : 'bg-white/90 border-white/60 text-slate-900'}`}>
             <h1 className="text-3xl md:text-4xl font-bold leading-tight">{blog.blog_title}</h1>
             {blog.blog_subtitle && (
               <p className="text-sm md:text-base opacity-90 mt-2">{blog.blog_subtitle}</p>
@@ -438,34 +451,45 @@ export function BlogView() {
 
           <p className="text-sm opacity-100 mb-6">{blog.blog_author} • {blog.blog_date}</p>
 
+          {!blog.blog_content && (
+            <div className="flex flex-col items-start gap-4 text-base">
+              <p>{externalUrl ? "This article is published on another site." : "The full text of this post hasn't been added here yet."}</p>
+              {externalUrl
+                ? <Cta href={externalUrl}>{externalLabel}</Cta>
+                : <Cta variant="secondary" onClick={() => navigate("/blog")}>See all posts</Cta>}
+            </div>
+          )}
+
           {/<[a-z][\s\S]*>/i.test(blog.blog_content || "") ? (
             <div
-              className="blog-rich-content text-sm md:text-base w-full"
+              className="blog-rich-content text-base w-full"
               dangerouslySetInnerHTML={{
                 __html: DOMPurify.sanitize(blog.blog_content || ""),
               }}
             />
           ) : (
-            <p className="text-sm md:text-base leading-relaxed whitespace-pre-wrap w-full">
+            <p className="text-base leading-relaxed whitespace-pre-wrap w-full">
               {blog.blog_content}
             </p>
           )}
+
+          {blog.blog_content && externalUrl && <Cta href={externalUrl} className="mt-6">{externalLabel}</Cta>}
         </div>
 
-        <div className={`mt-12 pt-8 border-t ${isDarkMode ? 'border-white/10' : 'border-black/10'}`}>
+        <div className={`w-full max-w-4xl mx-auto mt-12 pt-8 border-t ${isDarkMode ? 'border-white/10' : 'border-black/10'}`}>
           <h2 className="text-lg mb-4 flex gap-2 items-center"><MessageCircle size={18} />Comments ({comments.length})</h2>
 
           {comments.map((c) => (
             <div key={c.comment_id} className={`mb-4 border-b pb-3 ${isDarkMode ? 'border-white/20' : 'border-black/20'}`}>
-              <div className="flex justify-between text-xs opacity-50 mb-1"><span>{new Date(c.created_at).toLocaleDateString()}</span><button onClick={() => handleDeleteComment(c.comment_id)}><Trash2 size={14} /></button></div>
+              <div className="flex justify-between text-sm opacity-80 mb-1"><span>{new Date(c.created_at).toLocaleDateString()}</span><button type="button" aria-label="Delete comment" className="flex h-9 w-9 items-center justify-center cursor-pointer" onClick={() => handleDeleteComment(c.comment_id)}><Trash2 size={14} /></button></div>
               <p className="text-sm">{c.comment_text}</p>
             </div>
           ))}
 
           <form onSubmit={handleSubmitComment} className="mt-6 flex flex-col items-center">
-            <textarea value={commentText} onChange={(e) => setCommentText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); handleSubmitComment(e); } }} rows={4} placeholder="Write comment..." className={`w-full p-3 bg-transparent border rounded-lg outline-none ${isDarkMode ? 'border-white/30 text-white placeholder:text-white/50' : 'border-black/30 text-black placeholder:text-black/50'}`} />
+            <textarea aria-label="Write a comment" value={commentText} onChange={(e) => setCommentText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); handleSubmitComment(e); } }} rows={4} placeholder="Write a comment..." className={`w-full p-3 text-base bg-transparent border rounded-lg ${isDarkMode ? 'border-white/50 text-white placeholder:text-white/70' : 'border-black/50 text-black placeholder:text-black/70'}`} />
 
-            <button type="submit" disabled={submitting} className={`mt-3 px-15 py-3 text-white font-semibold rounded-lg flex items-center justify-center gap-2 w-fit transition-all hover:shadow-[0_4px_20px_rgba(0,0,0,0.3)] hover:opacity-90 ${isDarkMode ? 'bg-[var(--bg-surface)] border border-white/10 shadow-lg' : 'bg-[var(--bg-blog_card)] shadow-md'}`}>
+            <button type="submit" disabled={submitting} className={`mt-3 px-15 py-3 text-[var(--text-primary)] font-semibold rounded-lg flex items-center justify-center gap-2 w-fit cursor-pointer transition-all hover:shadow-[0_4px_20px_rgba(0,0,0,0.3)] hover:opacity-90 ${isDarkMode ? 'bg-[var(--bg-surface)] border border-white/10 shadow-lg' : 'bg-[var(--bg-blog_card)] shadow-md'}`}>
               {submitting ? (<Loader size={18} className="animate-spin" />) : (<Send size={18} />)}
               Post Comment
             </button>

@@ -16,7 +16,11 @@
   --bg-surface: #ffffff;
   /* clean neutral grey */
 
-  --bg-muted: #e85d5d;
+  /* Search, filter and small buttons: dark enough for white text (4.7:1) */
+  --bg-muted: #cf4040;
+  /* Primary call to action: the logo's coral with navy text, in both themes */
+  --bg-action: #f2716c;
+  --text-on-action: #0b122a;
   --bg-card: #ffff;
   --bg-blog_card: #81cce6;
   --bg-secondary: #0d1b2a;
@@ -27,7 +31,7 @@
       #d6dde6 100%);
   --text-primary: #0f1e3a;
   --text-secondary: #0d1b2a;
-  --text-muted: #7b8fb3;
+  --text-muted: #4a5f86;
 
   --border-subtle: #c3d3ec;
 
@@ -95,6 +99,13 @@
 
   body {
      overscroll-behavior: none;
+  }
+
+  /* Two-tone ring so it stays visible on photos, dark and light surfaces */
+  :focus-visible {
+    outline: 3px solid #38bdf8;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px #0b122a;
   }
 
     input,
@@ -464,4 +475,25 @@
   color: #94a3b8;
   pointer-events: none;
   height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  /* Loading spinners carry meaning, so they keep turning, just slowly */
+  .animate-spin {
+    animation-duration: 2.5s !important;
+    animation-iteration-count: infinite !important;
+  }
 }

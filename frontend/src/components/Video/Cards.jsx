@@ -1,11 +1,10 @@
-import { useState, useEffect, useMemo, useContext } from "react";
+import { useState, useEffect, useMemo, useContext, useRef, useCallback } from "react";
 import { IoLogoYoutube } from "react-icons/io5";
 import { getVideoIds } from "../../api/services";
 import { ThemeContext } from "../../App";
 
 const CARD_WIDTH = 300;
 const CARD_HEIGHT = 144;
-const MAX_ATTEMPTS = 50;
 
 const R1 = 75;
 const R2 = 150;
@@ -22,6 +21,56 @@ const START_OFFSET_Y = 88;
 const BOTTOM_OFFSET = 44;
 const SIDE_OFFSET = 32;
 
+// Repeatable "random" value from 0 to 1, so the scatter doesn't reshuffle on every render
+const scatter = (index, salt) => {
+  const value = Math.sin(index * 12.9898 + salt * 78.233) * 43758.5453;
+  return value - Math.floor(value);
+};
+
+function PlayBadge({ className }) {
+  return (
+    <>
+      <span className="absolute h-6 w-6 rounded-sm bg-white" />
+      <IoLogoYoutube aria-hidden="true" className={`relative text-[#FF0000] drop-shadow-xl ${className}`} />
+    </>
+  );
+}
+
+function PlayerDialog({ video, onClose }) {
+  const closeRef = useRef(null);
+
+  useEffect(() => {
+    const opener = document.activeElement;
+    closeRef.current?.focus();
+    const onKeyDown = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      opener?.focus?.({ preventScroll: true });
+    };
+  }, [onClose]);
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label={video.title || "Video player"} className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md md:p-6" onClick={onClose}>
+      <div className="flex w-full max-w-[min(56rem,120vh)] flex-col gap-3" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-4">
+          <h2 className="min-w-0 flex-1 text-base font-semibold text-white line-clamp-2 md:text-lg">{video.title}</h2>
+          <button ref={closeRef} type="button" onClick={onClose} className="min-h-11 shrink-0 cursor-pointer rounded-full border border-white/40 px-5 text-base font-semibold text-white transition hover:bg-white/15">Close</button>
+        </div>
+        <div className="aspect-video w-full overflow-hidden rounded-2xl border border-white/10 shadow-2xl">
+          <iframe
+            src={`https://www.youtube.com/embed/${video.id || video.videoId}?autoplay=1&modestbranding=1&rel=0`}
+            title={video.title || "YouTube video player"}
+            allow="autoplay; encrypted-media; picture-in-picture"
+            allowFullScreen
+            className="h-full w-full border-0"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Cards({ videos: propVideos }) {
 
   const { isDarkMode } = useContext(ThemeContext);
@@ -32,12 +81,14 @@ export default function Cards({ videos: propVideos }) {
   const [activeId, setActiveId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
 
-  const [isMobile, setIsMobile] = useState(false);
+  const [viewport, setViewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  const isMobile = viewport.width < 768;
+  const closePlayer = useCallback(() => setSelectedId(null), []);
 
   useEffect(() => {
 
     const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
+      setViewport({ width: window.innerWidth, height: window.innerHeight });
     };
 
     handleResize();
@@ -103,94 +154,36 @@ export default function Cards({ videos: propVideos }) {
 
     if (!displayVideos || displayVideos.length === 0) return [];
 
-    const winWidth =
-      typeof window !== "undefined"
-        ? window.innerWidth
-        : 1200;
+    const w = Math.max(CARD_WIDTH, viewport.width - SIDE_OFFSET * 2);
+    const h = Math.max(CARD_HEIGHT, viewport.height - START_OFFSET_Y - BOTTOM_OFFSET);
 
-    const winHeight =
-      typeof window !== "undefined"
-        ? window.innerHeight
-        : 800;
+    // Give every card its own cell, then drift it inside that cell: still scattered, never covered
+    const cols = Math.max(1, Math.ceil(Math.sqrt(displayVideos.length * (w / CARD_WIDTH) / (h / CARD_HEIGHT))));
+    const rows = Math.ceil(displayVideos.length / cols);
+    const cellW = w / cols;
+    const cellH = h / rows;
+    const fit = Math.min(1.15, (cellW - 12) / CARD_WIDTH, (cellH - 12) / CARD_HEIGHT);
 
-    const w = Math.max(
-      0,
-      winWidth - CARD_WIDTH * 1.5 - SIDE_OFFSET * 2
-    );
-
-    const h = Math.max(
-      0,
-      winHeight -
-      START_OFFSET_Y -
-      CARD_HEIGHT * 1.5 -
-      BOTTOM_OFFSET
-    );
-
-    const result = [];
-
-    displayVideos.forEach((video, index) => {
-
-      let attempts = 0;
-      let placed = false;
-
+    return displayVideos.map((video, index) => {
       const vId = video.id || video.videoId;
+      const row = Math.floor(index / cols);
+      const itemsInRow = Math.min(cols, displayVideos.length - row * cols);
+      const rowInset = ((cols - itemsInRow) * cellW) / 2;
+      const baseScale = fit * (0.82 + scatter(index, 1) * 0.18);
+      const driftX = (cellW - CARD_WIDTH * baseScale) * (scatter(index, 2) - 0.5);
+      const driftY = (cellH - CARD_HEIGHT * baseScale) * (scatter(index, 3) - 0.5);
 
-      while (!placed && attempts < MAX_ATTEMPTS) {
-
-        const x =
-          SIDE_OFFSET +
-          CARD_WIDTH / 2 +
-          Math.random() * w;
-
-        const y =
-          START_OFFSET_Y +
-          CARD_HEIGHT / 2 +
-          Math.random() * h;
-
-        if (
-          result.every(
-            (c) =>
-              Math.hypot(c.x - x, c.y - y) > 160
-          )
-        ) {
-
-          result.push({
-            id: index,
-            videoId: vId,
-            thumbnail: `https://img.youtube.com/vi/${vId}/hqdefault.jpg`,
-            x,
-            y,
-            baseScale: 0.75 + Math.random() * 0.4,
-          });
-
-          placed = true;
-        }
-
-        attempts++;
-      }
-
-      if (!placed) {
-
-        result.push({
-          id: index,
-          videoId: vId,
-          thumbnail: `https://img.youtube.com/vi/${vId}/hqdefault.jpg`,
-          x:
-            SIDE_OFFSET +
-            CARD_WIDTH / 2 +
-            Math.random() * w,
-          y:
-            START_OFFSET_Y +
-            CARD_HEIGHT / 2 +
-            Math.random() * h,
-          baseScale: 1,
-        });
-      }
+      return {
+        id: index,
+        title: video.title,
+        thumbnail: `https://img.youtube.com/vi/${vId}/hqdefault.jpg`,
+        x: SIDE_OFFSET + rowInset + ((index % cols) + 0.5) * cellW + driftX,
+        y: START_OFFSET_Y + (row + 0.5) * cellH + driftY,
+        baseScale,
+      };
     });
 
-    return result;
-
-  }, [displayVideos]);
+  }, [displayVideos, viewport]);
 
       if (loading) {
     return (
@@ -225,130 +218,36 @@ export default function Cards({ videos: propVideos }) {
             const vId = video.id || video.videoId;
 
             return (
-              <div
-                key={index}
+              <button
+                key={vId || index}
+                type="button"
                 onClick={() => setSelectedId(index)}
-                className="
-                  w-full
-                  rounded-2xl
-                  overflow-hidden
-                  bg-[var(--bg-surface)]
-                  border border-[var(--border-subtle)]
-                  shadow-xl
-                  active:scale-[0.98]
-                  transition-transform
-                "
+                className="w-full cursor-pointer overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-left text-[var(--text-primary)] shadow-xl transition-transform active:scale-[0.98]"
               >
-
-                {/* THUMBNAIL */}
-                <div className="relative w-full aspect-video">
-
-                  <img
-                    src={`https://img.youtube.com/vi/${vId}/hqdefault.jpg`}
-                    alt="thumbnail"
-                    className="w-full h-full object-cover"
-                  />
-
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                   <div className="absolute w-10 h-10 bg-white rounded-sm" />
-                  <IoLogoYoutube className="relative text-[#FF0000] w-20 h-20 drop-shadow-xl" />
-                  </div>
-                </div>
-
-                {/* INFO */}
-                <div className="p-3">
-
-                  <h2 className="text-white text-sm font-semibold line-clamp-2">
-                    {video.title || "Untitled Video"}
-                  </h2>
-
-                  <p className="text-xs text-gray-400 mt-1 line-clamp-2">
-                    {video.description || "No description"}
-                  </p>
-
-                </div>
-              </div>
+                <span className="relative block aspect-video w-full">
+                  <img src={`https://img.youtube.com/vi/${vId}/hqdefault.jpg`} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  <span className="absolute bottom-3 right-3 flex items-center justify-center">
+                    <PlayBadge className="h-12 w-12" />
+                  </span>
+                </span>
+                <span className="block p-4">
+                  <span className="text-base font-semibold leading-snug line-clamp-2">{video.title || "Untitled Video"}</span>
+                  {video.description && <span className="mt-1 text-sm opacity-80 line-clamp-2">{video.description}</span>}
+                </span>
+              </button>
             );
           })}
-
-          {/* MOBILE PLAYER */}
-          {selectedId !== null && (
-
-            <div
-              className="
-                fixed inset-0 z-[99999]
-                bg-black
-                flex items-center justify-center
-                px-2
-              "
-              onClick={() => setSelectedId(null)}
-            >
-
-              <div className="w-full aspect-video rounded-xl overflow-hidden">
-
-                <iframe
-                  width="100%"
-                  height="100%"
-                  src={`https://www.youtube.com/embed/${
-                    displayVideos[selectedId].id ||
-                    displayVideos[selectedId].videoId
-                  }?autoplay=1&modestbranding=1&rel=0`}
-                  title="YouTube video player"
-                  frameBorder="0"
-                  allow="autoplay; encrypted-media; picture-in-picture"
-                  allowFullScreen
-                  className="w-full h-full"
-                />
-
-              </div>
-            </div>
-          )}
         </div>
 
       ) : (
 
         /* DESKTOP LAYOUT */
         <div className="relative w-full h-screen overflow-hidden">
-{selectedId !== null && (
-            <>
-              {/* Blur backdrop */}
-              <div
-                className="fixed inset-0 bg-black/70 backdrop-blur-md z-[90000]"
-                onClick={() => setSelectedId(null)}
-              />
-
-              {/* Desktop Video Player Modal */}
-              <div className="fixed inset-0 z-[99999] flex items-center justify-center p-6 pointer-events-none">
-                <div
-                  className="w-full max-w-4xl aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/10 pointer-events-auto"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <iframe
-                    width="100%"
-                    height="100%"
-                    src={`https://www.youtube.com/embed/${
-                      cards.find((c) => c.id === selectedId)?.videoId
-                    }?autoplay=1&modestbranding=1&rel=0`}
-                    title="YouTube video player"
-                    frameBorder="0"
-                    allow="autoplay; encrypted-media; picture-in-picture"
-                    allowFullScreen
-                    className="w-full h-full"
-                  />
-                </div>
-              </div>
-            </>
-          )}
-
-          
-
           {cards.map((card) => {
-
-            const isSelected = card.id === selectedId;
 
             let scale = card.baseScale;
             let zIndex = 1;
-            let opacity = 0.85;
+            let opacity = 1;
             let blur = 0;
 
             if (selectedId === null && active) {
@@ -383,15 +282,26 @@ export default function Cards({ videos: propVideos }) {
               }
             }
 
+            // Enlarged cards near an edge slide inwards, so their title is never cut off
+            scale = Math.min(scale, (viewport.width - SIDE_OFFSET * 2) / CARD_WIDTH);
+            const halfW = (CARD_WIDTH * scale) / 2;
+            const halfH = (CARD_HEIGHT * scale) / 2;
+            const left = Math.max(SIDE_OFFSET / 2 + halfW, Math.min(card.x, viewport.width - SIDE_OFFSET - halfW));
+            const top = Math.max(START_OFFSET_Y + halfH, Math.min(card.y, viewport.height - BOTTOM_OFFSET / 2 - halfH));
+
             return (
-              <div
+              <button
                 key={card.id}
+                type="button"
+                aria-label={`Play ${card.title}`}
                 onMouseEnter={() => setActiveId(card.id)}
                 onMouseLeave={() => setActiveId(null)}
+                onFocus={() => setActiveId(card.id)}
+                onBlur={() => setActiveId(null)}
                 onClick={() => setSelectedId(card.id)}
                 style={{
-                  left: `${card.x}px`,
-                  top: `${card.y}px`,
+                  left: `${left}px`,
+                  top: `${top}px`,
                   transform: `translate(-50%, -50%) scale(${scale})`,
                   width: `${CARD_WIDTH}px`,
                   height: `${CARD_HEIGHT}px`,
@@ -399,49 +309,25 @@ export default function Cards({ videos: propVideos }) {
                   opacity,
                   filter: `blur(${blur}px)`,
                 }}
-                className="
-                  absolute
-                  transition-all duration-500
-                  cursor-pointer
-                  group
-                "
+                className="group absolute cursor-pointer rounded-[24px] text-left transition-all duration-500"
               >
-
-                <div className="
-                  relative w-full h-full
-                  rounded-[24px]
-                  overflow-hidden
-                  bg-[var(--bg-surface)]
-                  border border-[var(--border-subtle)]
-                  shadow-2xl
-                ">
-
-                  <img
-                    src={card.thumbnail}
-                    alt="thumbnail"
-                    className="
-                      w-full h-full object-cover
-                      transition-transform duration-700
-                      group-hover:scale-110
-                    "
-                  />
-
-                  <div className="
-                    absolute inset-0
-                    flex items-center justify-center
-                    opacity-0 group-hover:opacity-100
-                    transition-opacity duration-300
-                    bg-black/20
-                  ">
-
-        <div className="absolute w-10 h-10 bg-white rounded-sm" />
-        <IoLogoYoutube className="relative text-[#FF0000] w-20 h-20 drop-shadow-xl" />
-                  </div>
-                </div>
-              </div>
+                <span className="relative block h-full w-full overflow-hidden rounded-[24px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl">
+                  <img src={card.thumbnail} alt="" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
+                    <PlayBadge className="h-12 w-12" />
+                  </span>
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-4 pt-6 pb-2 text-[10px] font-semibold leading-tight text-white opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:text-sm [@media(hover:none)]:opacity-100">
+                    <span className="line-clamp-2">{card.title}</span>
+                  </span>
+                </span>
+              </button>
             );
           })}
         </div>
+      )}
+
+      {selectedId !== null && displayVideos[selectedId] && (
+        <PlayerDialog video={displayVideos[selectedId]} onClose={closePlayer} />
       )}
     </div>
   );

@@ -5,88 +5,46 @@ export default function FilterButton({
   setFilterOpen,
   selectedTags = [],
   setSelectedTags = () => { },
-  tags = ["3D Web", "Blockchain", "JS", "React", "Cloud"],
+  tags = [],
+  compact = false,
 }) {
+  const toggleTag = (tag) =>
+    setSelectedTags(
+      selectedTags.includes(tag)
+        ? selectedTags.filter((t) => t !== tag)
+        : [...selectedTags, tag]
+    );
 
   return (
-    <div
-      className="z-[2000]"
-      onClick={(e) => e.stopPropagation()}
-    >
-
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className={`
-          flex items-center overflow-hidden
-          bg-[var(--bg-muted)]
-          backdrop-blur-md
-          border border-white/10
-          transition-all duration-500 ease-in-out
-          rounded-full
-          pointer-events-auto
-          ${filterOpen ? "pr-3" : ""}
-        `}
-      >
-
-        {/* FILTER BUTTON */}
+    <div className="z-[2000]" onClick={(e) => e.stopPropagation()}>
+      <div className={`flex items-center rounded-full border border-white/10 bg-[var(--bg-muted)] pointer-events-auto ${filterOpen ? "lg:pr-3" : ""}`}>
         <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setFilterOpen(!filterOpen);
-          }}
-          className="
-            flex items-center justify-center
-            text-white
-            w-10 h-10 md:w-auto md:px-4
-            shrink-0
-            cursor-pointer
-          "
+          type="button"
+          aria-label={selectedTags.length > 0 ? `Filters, ${selectedTags.length} active` : "Filters"}
+          aria-expanded={filterOpen}
+          onClick={() => setFilterOpen(!filterOpen)}
+          className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white cursor-pointer md:w-auto md:px-4"
         >
-          <FaTags size={16} />
-
-          <span className="ml-2 text-xs font-medium hidden md:block">
-            Filters
-          </span>
+          <FaTags size={16} aria-hidden="true" />
+          <span className="ml-2 hidden text-sm font-medium md:block">Filters</span>
+          {selectedTags.length > 0 && (
+            <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs font-bold text-slate-900 md:static md:ml-2">
+              {selectedTags.length}
+            </span>
+          )}
         </button>
 
-        {/* TAGS */}
+        {/* A wrapping panel under the header on small screens, an inline strip on desktop */}
         <div
-          className={`
-            flex items-center gap-2
-            transition-all duration-500 ease-in-out
-            overflow-x-auto no-scrollbar
-            ${filterOpen
-              ? "max-w-[85vw] md:max-w-[800px] opacity-100 ml-2"
-              : "max-w-0 opacity-0 ml-0"
-            }
-          `}
+          className={`flex items-center gap-2 transition-[max-width,opacity] duration-500 ease-in-out max-lg:fixed max-lg:inset-x-4 max-lg:top-[88px] max-lg:max-h-[50vh] max-lg:flex-wrap max-lg:justify-center max-lg:overflow-y-auto max-lg:rounded-2xl max-lg:border max-lg:border-white/10 max-lg:bg-[var(--bg-muted)] max-lg:p-4 max-lg:shadow-2xl lg:overflow-x-auto card-scrollbar ${filterOpen ? `opacity-100 lg:ml-2 ${compact ? "lg:max-w-[min(520px,calc(100vw-920px))]" : "lg:max-w-[min(700px,calc(100vw-660px))]"}` : "invisible opacity-0 lg:max-w-0"}`}
         >
-
           {tags.map((tag) => (
             <button
               key={tag}
-              onClick={(e) => {
-                e.stopPropagation();
-
-                if (selectedTags.includes(tag)) {
-                  setSelectedTags(
-                    selectedTags.filter((t) => t !== tag)
-                  );
-                } else {
-                  setSelectedTags([...selectedTags, tag]);
-                }
-              }}
-              className={`
-                px-3 py-1
-                rounded-full
-                text-[10px] md:text-xs
-                whitespace-nowrap
-                transition-all duration-300
-                ${selectedTags.includes(tag)
-                  ? "bg-white/30 text-white font-semibold"
-                  : "text-white hover:bg-white/10"
-                }
-              `}
+              type="button"
+              aria-pressed={selectedTags.includes(tag)}
+              onClick={() => toggleTag(tag)}
+              className={`shrink-0 rounded-full px-3 text-sm whitespace-nowrap text-white transition-colors cursor-pointer max-lg:min-h-11 max-lg:border max-lg:border-white/20 lg:min-h-8 ${selectedTags.includes(tag) ? "bg-white/30 font-semibold" : "hover:bg-white/10"}`}
             >
               {tag}
             </button>
@@ -94,22 +52,11 @@ export default function FilterButton({
 
           {selectedTags.length > 0 && (
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setSelectedTags([]);
-              }}
-              className="
-                px-3 py-1
-                rounded-full
-                text-[10px] md:text-xs
-                whitespace-nowrap
-                text-red-300
-                hover:bg-white/10
-                hover:text-red-200
-                ml-1
-              "
+              type="button"
+              onClick={() => setSelectedTags([])}
+              className="shrink-0 rounded-full px-3 text-sm font-semibold whitespace-nowrap text-white underline underline-offset-4 cursor-pointer max-lg:min-h-11 lg:min-h-8"
             >
-              Clear All
+              Clear all
             </button>
           )}
         </div>

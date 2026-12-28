@@ -9,6 +9,7 @@ export default function RoadmapCard({
   side,
   y,
   title,
+  subtitle,
   date,
   description,
   isActive,
@@ -70,7 +71,7 @@ export default function RoadmapCard({
 
   const CARD_WIDTH = 350;
   const CARD_OFFSET = 250; 
-  const mobileCardWidth = "min(300px, calc(100vw - 132px))";
+  const mobileCardWidth = "min(560px, calc(100vw - 132px))";
   const mobileLineX = 72;
   const mobileCardLeft = mobileLineX + 26;
 
@@ -88,7 +89,18 @@ export default function RoadmapCard({
     >
       <div
         ref={card}
+        role="button"
+        tabIndex={0}
+        aria-expanded={isActive}
+        aria-label={isActive ? `${title}. ${description}` : `${title}, ${date}. Show details`}
         onClick={handleClick}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handleClick();
+          }
+          if (e.key === "Escape" && isActive) handleClick();
+        }}
         className={`cursor-pointer relative h-[150px] [transform-style:preserve-3d] ${isMobile ? 'origin-center' : side === 1 ? 'origin-left' : 'origin-right'}`}
         style={{
           width: isMobile ? mobileCardWidth : `${CARD_WIDTH}px`,
@@ -97,49 +109,42 @@ export default function RoadmapCard({
         {/* --- FRONT FACE (SUMMARY STATE - LIKE PHASE 2 IN IMAGE) --- */}
         <div 
           className="card-face absolute inset-0 flex flex-col [backface-visibility:hidden] 
-                     bg-[#f4f3ed] rounded-xl bg-[var(--bg-blog_card)] text-white border border-white/10  overflow-hidden"
+                     rounded-xl bg-[var(--bg-blog_card)] text-[var(--text-primary)] border border-white/10  overflow-hidden"
         >
           {/* Top light section with Image & Title */}
           <div className="flex-1 flex items-stretch p-1.5 gap-4">
             {/* Image Placeholder (Matches the light blue sky box) */}
-            <div className="w-[100px] bg-gradient-to-br from-[#8bbcf1] to-[#e0efff] rounded shadow-inner">
-              <img src="/logo_devlup_labs_bgwhite.jpeg" alt="Logo" className="w-full h-full object-cover" />
+            <div className={`${isMobile ? "w-[72px]" : "w-[100px]"} shrink-0 bg-gradient-to-br from-[#8bbcf1] to-[#e0efff] rounded shadow-inner`}>
+              <img src="/logo_devlup_labs_bgwhite.jpeg" alt="" className="w-full h-full object-cover" />
             </div>
 
             {/* Text Area */}
-            <div className="flex flex-col justify-center py-1">
-              <div className="text-[13px]  font-bold tracking-wide flex items-center gap-1.5">
-              
-                {title || "PHASE 2"}
+            <div className="flex min-w-0 flex-col justify-center py-1">
+              <div className="text-sm font-bold leading-snug line-clamp-2">
+                {title}
               </div>
-              <p className="text-[12px]  font-semibold tracking-wide mt-0.5">
-                PROJECT EXECUTION
-              </p>
+              {subtitle && <p className="mt-0.5 text-xs leading-snug line-clamp-2">{subtitle}</p>}
             </div>
           </div>
 
           {/* Bottom dark bar with date */}
           <div className="h-[42px] bg-[#1a2333] px-3 flex items-center border-t border-[#c2a773]/30">
-            <span className="text-[11px] text-slate-300 font-medium tracking-wide">
-              {date || "MAY 15, 2024"}
-            </span>
+            <span className="text-xs text-slate-200 font-medium">{date}</span>
+            <span className="ml-auto text-xs font-semibold text-sky-300">Details</span>
           </div>
         </div>
 
         {/* --- BACK FACE (DETAILED STATE - LIKE PHASE 1 IN IMAGE) --- */}
         <div
-          className="card-face card-back absolute inset-0 flex flex-col justify-between p-4 [backface-visibility:hidden] 
-                     rounded-xl bg-[var(--bg-blog_card)] text-white border border-white/10  overflow-hidden"
+          className="card-face card-back absolute inset-x-0 top-0 min-h-full flex flex-col justify-between p-3 [backface-visibility:hidden]
+                     rounded-xl bg-[var(--bg-blog_card)] text-[var(--text-primary)] border border-white/10  overflow-hidden"
           style={{ transform: isMobile ? "rotateX(180deg)" : "rotateY(180deg)" }}
         >
           {/* Top text content */}
           <div>
-            <h3 className="text-[13px] font-black text-bold uppercase leading-snug mb-2 tracking-tight">
-              <span>Details about </span>
-              <span className="">{title || "PHASE 1 ACHIEVEMENTS"}</span>
-            </h3>
-            <p className="text-[11px]  leading-relaxed line-clamp-3 font-medium">
-              {description || "This card contains information of Phase 1. Detailed description about the milestones and goals achieved in this phase."}
+            <h3 className="text-[13px] font-bold leading-snug mb-1">{title}</h3>
+            <p className="text-xs leading-snug">
+              {description}
             </p>
           </div>
 

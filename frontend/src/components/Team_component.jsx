@@ -4,12 +4,12 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGithub, faLinkedin } from '@fortawesome/free-brands-svg-icons';
 import { faEnvelope } from '@fortawesome/free-regular-svg-icons';
 import { getTeam } from "../api/services";
-import { CiSearch } from "react-icons/ci";
-import { FaTags } from "react-icons/fa";
 import { User } from "lucide-react";
 import { ThemeContext } from "../App";
+import LoadState from "./LoadState";
+import TopControls from "./Video/TopControls";
 
-const Tile = React.memo(({ tile, TILE_SIZE, openTile, tileRefs, isActive, focusProgress }) => {
+const Tile = React.memo(({ tile, TILE_SIZE, openTile, tileRefs, isActive, isDimmed, focusProgress }) => {
   const navigate = useNavigate();
   const { isDarkMode } = useContext(ThemeContext);
   const [imageLoaded, setImageLoaded] = useState(false);
@@ -41,8 +41,21 @@ const Tile = React.memo(({ tile, TILE_SIZE, openTile, tileRefs, isActive, focusP
   };
 
   return (
-    <div ref={(el) => (tileRefs.current[tile.id] = el)} className={`absolute top-0 left-0 [will-change:transform] ${isActive ? 'z-[5000]' : 'z-1'}`}>
-      <div onClick={(e) => { e.stopPropagation(); if (!tile.isEmpty) openTile(tile.id); }} className={`relative flex flex-col items-center justify-center transition-colors duration-500 ${isActive ? "rounded-full" : "rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] backdrop-blur-md"}`} style={{ width: TILE_SIZE, height: TILE_SIZE, backfaceVisibility: "hidden", border: `3px solid ${tile.isEmpty ? "#E5E7EB" : getBorderColor(tile.designation)}`, boxShadow: tile.isEmpty ? "none" : `0 0 10px ${getBorderColor(tile.designation)}80` }}>
+    <div ref={(el) => (tileRefs.current[tile.id] = el)} className={`absolute top-0 left-0 [will-change:transform] transition-opacity duration-300 ${isActive ? 'z-[5000]' : 'z-1'} ${isDimmed ? 'opacity-20' : ''}`}>
+      <div
+        {...(tile.isEmpty ? { "aria-hidden": true } : {
+          role: "button",
+          tabIndex: 0,
+          "aria-expanded": isActive,
+          "aria-label": [tile.name, tile.designation].filter(Boolean).join(", "),
+          onKeyDown: (e) => {
+            if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+            e.preventDefault();
+            openTile(tile.id);
+          },
+        })}
+        onClick={(e) => { e.stopPropagation(); if (!tile.isEmpty) openTile(tile.id); }}
+        className={`relative flex flex-col items-center justify-center transition-colors duration-500 ${tile.isEmpty ? '' : 'cursor-pointer'} ${isActive ? "rounded-full" : "rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] backdrop-blur-md"}`} style={{ width: TILE_SIZE, height: TILE_SIZE, backfaceVisibility: "hidden", border: `3px solid ${tile.isEmpty ? "#E5E7EB" : getBorderColor(tile.designation)}`, boxShadow: tile.isEmpty ? "none" : `0 0 10px ${getBorderColor(tile.designation)}80` }}>
 
         <div className={`absolute inset-0 rounded-full overflow-hidden transition-opacity duration-500 ${isActive ? 'opacity-0' : 'opacity-100'}`}>
           {tile.isEmpty ? (
@@ -52,18 +65,19 @@ const Tile = React.memo(({ tile, TILE_SIZE, openTile, tileRefs, isActive, focusP
           ) : hasValidImage ? (
             <>
               {!imageLoaded && (<div className={`w-full h-full flex items-center justify-center ${isDarkMode ? "bg-slate-800" : "bg-slate-200"}`}><div className={`animate-spin rounded-full h-6 w-6 border-b-2 ${isDarkMode ? "border-white" : "border-slate-700"}`}></div></div>)}
-              <img src={tile.profileImage} alt={tile.name} className="w-full h-full object-cover" onLoad={() => setImageLoaded(true)} onError={() => { setImageError(true); setImageLoaded(true); }} />
+              <img src={tile.profileImage} alt="" className="w-full h-full object-cover" onLoad={() => setImageLoaded(true)} onError={() => { setImageError(true); setImageLoaded(true); }} />
+              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-6 pt-7 pb-3 text-center text-xs font-semibold leading-tight text-white md:pb-4 md:text-sm"><span className="line-clamp-2">{tile.name}</span></span>
             </>
           ) : (
             <div className={`w-full h-full flex flex-col items-center justify-center font-bold select-none px-1 text-center transition-colors duration-500 ${isDarkMode ? "bg-slate-900 text-sky-300" : "bg-slate-100 text-slate-900"}`}>
               <span className="text-xl md:text-2xl tracking-wide">{getInitials(tile.name)}</span>
-              <span className={`text-[9px] font-medium truncate w-full px-2 mt-0.5 ${isDarkMode ? "text-white/70" : "text-slate-600"}`}>{tile.name}</span>
+              <span className={`text-xs md:text-sm font-medium leading-tight line-clamp-2 w-full px-2 mt-0.5 ${isDarkMode ? "text-white/90" : "text-slate-700"}`}>{tile.name}</span>
             </div>
           )}
         </div>
 
         {isActive && !tile.isEmpty && (
-          <div className="absolute flex flex-col items-center justify-center rounded-full shadow-2xl border backdrop-blur-xl" style={{ width: window.innerWidth < 768 ? '320px' : '420px', height: window.innerWidth < 768 ? '320px' : '420px', transform: `scale(${focusProgress})`, opacity: focusProgress, border: `3px solid ${tile.isEmpty ? "#E5E7EB" : getBorderColor(tile.designation)}` }}>
+          <div className="absolute flex flex-col items-center justify-center rounded-full shadow-2xl border bg-[var(--bg-surface)] cursor-default" onClick={(e) => e.stopPropagation()} style={{ width: window.innerWidth < 768 ? '320px' : '420px', height: window.innerWidth < 768 ? '320px' : '420px', transform: `scale(${focusProgress})`, opacity: focusProgress, border: `3px solid ${tile.isEmpty ? "#E5E7EB" : getBorderColor(tile.designation)}` }}>
             {showProfileUI && (
               <div className="flex flex-col items-center w-full px-8 animate-in fade-in zoom-in duration-300">
                 <div className="flex flex-row items-center gap-4 mb-4 w-full">
@@ -71,7 +85,7 @@ const Tile = React.memo(({ tile, TILE_SIZE, openTile, tileRefs, isActive, focusP
                     {hasValidProfileImage ? (
                       <>
                         {!profileImageLoaded && (<div className="w-full h-full flex items-center justify-center bg-gray-700"><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div></div>)}
-                        <img src={tile.profileImage} alt={tile.name} className="w-full h-full object-cover" onLoad={() => setProfileImageLoaded(true)} onError={() => { setProfileImageError(true); setProfileImageLoaded(true); }} />
+                        <img src={tile.profileImage} alt="" className="w-full h-full object-cover" onLoad={() => setProfileImageLoaded(true)} onError={() => { setProfileImageError(true); setProfileImageLoaded(true); }} />
                       </>
                     ) : (
                       <div className={`w-full h-full flex items-center justify-center font-bold text-3xl select-none transition-colors duration-500 ${isDarkMode ? "bg-slate-900 text-sky-300" : "bg-slate-100 text-slate-900"}`}>
@@ -81,12 +95,20 @@ const Tile = React.memo(({ tile, TILE_SIZE, openTile, tileRefs, isActive, focusP
                   </div>
                   <div className="flex flex-col pt-1">
                     <h2 className="text-xl md:text-2xl font-black uppercase leading-tight">{tile.name}</h2>
-                    <p className="text-[10px] font-bold opacity-70 uppercase">{tile.designation}</p>
-                    <div className="flex gap-3 mt-2 text-lg"><a href={tile.github} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><FontAwesomeIcon icon={faGithub} /></a><a href={`mailto:${tile.email}`} onClick={(e) => e.stopPropagation()}><FontAwesomeIcon icon={faEnvelope} /></a><a href={tile.linkedin} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><FontAwesomeIcon icon={faLinkedin} /></a></div>
+                    <p className="text-sm font-semibold opacity-85">{tile.designation}</p>
+                    <div className="flex -ml-2 mt-1 text-xl">
+                      {[
+                        { name: "GitHub", href: tile.github, icon: faGithub },
+                        { name: "Email", href: tile.email && `mailto:${tile.email}`, icon: faEnvelope },
+                        { name: "LinkedIn", href: tile.linkedin, icon: faLinkedin },
+                      ].filter((link) => link.href).map((link) => (
+                        <a key={link.name} href={link.href} target="_blank" rel="noreferrer" aria-label={`${tile.name}, ${link.name}`} onClick={(e) => e.stopPropagation()} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-sky-400/15"><FontAwesomeIcon icon={link.icon} /></a>
+                      ))}
+                    </div>
                   </div>
                 </div>
-                <div className="border-t border-black/10 pt-3 w-full text-center"><span className="text-[10px] font-bold opacity-40 uppercase tracking-widest">{tile.tag}</span><p className="text-[11px] leading-tight mt-1 line-clamp-3 px-4">{tile.bio}</p></div>
-                <button onClick={handleViewProfile} className="mt-4 px-6 py-2 bg-[var(--bg-muted)] text-white text-[10px] font-bold rounded-full hover:bg-[var(--bg-muted)] transition-all">VIEW PROFILE</button>
+                <div className="border-t border-current/20 pt-2 w-full text-center"><span className="text-xs font-semibold opacity-80">{tile.tag}</span><p className="text-xs md:text-sm leading-snug mt-1 line-clamp-2 md:line-clamp-3 px-4">{tile.bio}</p></div>
+                <button type="button" onClick={handleViewProfile} className="mt-3 min-h-11 px-6 cursor-pointer bg-[var(--bg-action)] text-[var(--text-on-action)] text-sm font-bold rounded-full transition hover:scale-105">View profile</button>
               </div>
             )}
           </div>
@@ -98,27 +120,19 @@ const Tile = React.memo(({ tile, TILE_SIZE, openTile, tileRefs, isActive, focusP
 
 function TeamComponent() {
   const [members, setMembers] = useState([]);
+  const [status, setStatus] = useState("loading"); // loading | ready | error
+  const [attempt, setAttempt] = useState(0);
   const [rotation, setRotation] = useState(0);
   const [activeTile, setActiveTile] = useState(null);
   const [focusProgress, setFocusProgress] = useState(0);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedTags, setSelectedTags] = useState([]);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [filterOpen, setFilterOpen] = useState(false);
-  const { hamburgerOpen, setHamburgerOpen } = useContext(ThemeContext);
+  const { setSearchOpen, setFilterOpen } = useContext(ThemeContext);
 
   const [isMobile, setIsMobile] = useState(typeof window !== "undefined" && window.innerWidth < 768);
 
   useEffect(() => { const handleResize = () => setIsMobile(window.innerWidth < 768); window.addEventListener("resize", handleResize); return () => window.removeEventListener("resize", handleResize); }, []);
-  const searchInputRef = useRef(null);
-
-  useEffect(() => { if (searchOpen && searchInputRef.current) searchInputRef.current.focus(); }, [searchOpen]);
-
-  useEffect(() => { if (hamburgerOpen && (searchOpen || filterOpen)) { setSearchOpen(false); setFilterOpen(false); } }, [hamburgerOpen]);
-
-  useEffect(() => { if ((searchOpen || filterOpen) && hamburgerOpen) setHamburgerOpen(false); }, [searchOpen, filterOpen]);
-
   const tileRefs = useRef({});
   const sectionRef = useRef(null);
   const rotationRef = useRef(0);
@@ -129,7 +143,7 @@ function TeamComponent() {
   const isTouchingRef = useRef(false);
   const MAX_SCROLL_ROTATION = 360;
 
-  useEffect(() => { getTeam().then(res => { const formatted = res.data.data.map(item => ({ memberId: item.member_id, name: item.member_name, profileImage: item.member_image, rollNumber: item.member_roll_number, designation: item.member_designation, tag: item.member_tag, bio: item.member_about, github: item.member_github_id, linkedin: item.member_linkedin, email: item.member_email })); setMembers(formatted); }).catch(err => console.error("API error:", err)); }, []);
+  useEffect(() => { getTeam().then(res => { const formatted = res.data.data.map(item => ({ memberId: item.member_id, name: item.member_name, profileImage: item.member_image, rollNumber: item.member_roll_number, designation: item.member_designation, tag: item.member_tag, bio: item.member_about, github: item.member_github_id, linkedin: item.member_linkedin, email: item.member_email })); setMembers(formatted); setStatus("ready"); }).catch(err => { console.error("API error:", err); setStatus("error"); }); }, [attempt]);
 
   const HORIZONTAL_WHEEL_FACTOR = isMobile ? 0.25 : 0.35;
   const HORIZONTAL_TOUCH_FACTOR = isMobile ? 0.8 : 1;
@@ -208,12 +222,12 @@ function TeamComponent() {
     requestAnimationFrame(run);
   };
 
-  const handleSearchKeyDown = (e) => {
-    if (e.key === "Enter" && searchTerm.trim() !== "") {
-      const match = tilesData.find(t => !t.isEmpty && t.name?.toLowerCase().includes(searchTerm.toLowerCase()));
-      if (match) snapToMember(match.id);
-    }
-  };
+  useEffect(() => {
+    if (!activeTile) return undefined;
+    const onKeyDown = (e) => { if (e.key === "Escape") closeCurrent(); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   useEffect(() => {
     const applyRotation = () => { rotationRef.current = scrollBaseRotationRef.current + horizontalOffsetRef.current; setRotation(rotationRef.current); };
@@ -297,6 +311,30 @@ function TeamComponent() {
     return out;
   }, [filteredMembers, COLS]);
 
+  const query = searchTerm.trim().toLowerCase();
+  const matches = useMemo(
+    () => (query ? tilesData.filter((t) => !t.isEmpty && t.name?.toLowerCase().includes(query)) : []),
+    [tilesData, query]
+  );
+  const matchIds = useMemo(() => new Set(matches.map((t) => t.id)), [matches]);
+  const firstMatchId = matches[0]?.id;
+
+  // Bring the first match round to the front shortly after typing stops
+  useEffect(() => {
+    if (!firstMatchId) return undefined;
+    const timer = setTimeout(() => snapToMember(firstMatchId), 300);
+    return () => clearTimeout(timer);
+    // snapToMember only reads refs, so it doesn't need to re-run this
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstMatchId]);
+
+  let searchStatus = "";
+  if (query && status === "ready") {
+    searchStatus = matches.length === 0
+      ? `No one matches "${searchTerm.trim()}"`
+      : `${matches.length} ${matches.length === 1 ? "person" : "people"} found`;
+  }
+
   useEffect(() => {
     if (members.length === 0) return;
     const FRONT_COLS = Math.floor(COLS / 2);
@@ -350,35 +388,28 @@ function TeamComponent() {
     });
   }, [rotation, activeTile, focusProgress, isMobile, tilesData]);
 
+  if (status === "error") return (
+    <LoadState title="The team didn't load" message="The site couldn't reach the server. Check your connection and try again." actionLabel="Try again" onAction={() => { setStatus("loading"); setAttempt((n) => n + 1); }} />
+  );
+  if (status === "loading") return <LoadState loading title="Loading the team" />;
+  if (members.length === 0) return <LoadState title="No team members yet" message="The people behind DevlUp Labs will show up here." />;
+
   return (
     <section ref={sectionRef} className="relative h-[300vh]">
-      <div className="fixed left-0 right-0 z-[1001] flex gap-3 items-center justify-center w-full pointer-events-none top-0 h-[88px] bg-transparent">
-        <div className="flex items-center relative pointer-events-auto" onMouseDown={(e) => e.stopPropagation()}>
-          <div className={`flex items-center bg-[var(--bg-muted)] border border-[var(--border-subtle)] rounded-full transition-all duration-500 ease-out pointer-events-auto ${searchOpen ? (isMobile ? "w-[calc(100vw-80px)] h-10 px-4 justify-start" : "w-[300px] h-10 px-4 justify-start") : "w-10 h-10 justify-center"}`} onMouseDown={(e) => e.stopPropagation()}>
-            <CiSearch className="text-white cursor-pointer shrink-0 pointer-events-auto" size={18} onClick={(e) => { e.stopPropagation(); const newState = !searchOpen; setSearchOpen(newState); if (newState && isMobile) setFilterOpen(false); }} />
-            <input ref={searchInputRef} type="text" placeholder="Search team..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} onKeyDown={handleSearchKeyDown} onMouseDown={(e) => e.stopPropagation()} className={`bg-transparent border-none outline-none text-white text-sm transition-all duration-300 pointer-events-auto ${searchOpen ? "w-full ml-3 opacity-100" : "w-0 opacity-0"}`} autoComplete="off" />
-          </div>
-        </div>
+      <h1 className="sr-only">Team</h1>
+      <TopControls
+        searchTerm={searchTerm}
+        setSearchTerm={setSearchTerm}
+        selectedTags={selectedTags}
+        setSelectedTags={setSelectedTags}
+        tags={allTags}
+        placeholder="Search team..."
+        onSearchSubmit={() => firstMatchId && snapToMember(firstMatchId)}
+        status={searchStatus}
+      />
 
-        <div className="pointer-events-auto" onMouseDown={(e) => e.stopPropagation()}>
-          <div className={`flex items-center overflow-visible bg-[var(--bg-muted)] backdrop-blur-md border border-white/10 transition-all ease-in-out ${hamburgerOpen ? "duration-0" : "duration-500"} pointer-events-auto ${filterOpen ? "pr-3" : ""} rounded-full`} onMouseDown={(e) => e.stopPropagation()}>
-            <button onClick={(e) => { e.stopPropagation(); const newState = !filterOpen; setFilterOpen(newState); if (newState && isMobile) setSearchOpen(false); }} className={`flex items-center justify-center text-white w-10 h-10 md:w-auto md:px-4 transition-all duration-300 cursor-pointer pointer-events-auto`}>
-              <FaTags size={16} />
-              <span className={`ml-2 text-xs text-white font-medium hidden md:block transition-opacity duration-300 ${filterOpen ? "opacity-100" : "opacity-100"}`}>Filters</span>
-            </button>
-
-            <div className={`flex items-center gap-2 transition-all ease-in-out ${hamburgerOpen ? "duration-0" : "duration-500"} pointer-events-auto ${filterOpen ? "max-w-[800px] opacity-100 ml-2" : "max-w-0 opacity-0 ml-0"} overflow-hidden`}>
-              {allTags.map((tag) => (
-                <button key={tag} onClick={(e) => { e.stopPropagation(); if (selectedTags.includes(tag)) setSelectedTags(selectedTags.filter(t => t !== tag)); else setSelectedTags([...selectedTags, tag]); }} onMouseDown={(e) => e.stopPropagation()} className={`px-3 py-1 rounded-full text-[10px] md:text-xs whitespace-nowrap transition-colors pointer-events-auto ${selectedTags.includes(tag) ? "bg-white/30 text-white font-semibold" : "text-white hover:text-white hover:bg-white/10"}`}>{tag}</button>
-              ))}
-              {selectedTags.length > 0 && (<button onClick={(e) => { e.stopPropagation(); setSelectedTags([]); }} onMouseDown={(e) => e.stopPropagation()} className="px-3 py-1 rounded-full text-[10px] md:text-xs transition-colors whitespace-nowrap pointer-events-auto text-red-300 hover:bg-white/10 hover:text-red-200 ml-2">Clear All</button>)}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="sticky top-0 h-screen w-full text-[var(--text-primary)] overflow-hidden [perspective:1200px]" onClick={() => activeTile && closeCurrent()}>
-        {tilesData.map((tile) => (<Tile key={tile.id} tile={tile} TILE_SIZE={TILE_SIZE} openTile={openTile} tileRefs={tileRefs} isActive={activeTile === tile.id} focusProgress={focusProgress} />))}
+      <div className="sticky top-0 h-screen w-full text-[var(--text-primary)] overflow-clip [perspective:1200px]" onClick={() => activeTile && closeCurrent()}>
+        {tilesData.map((tile) => (<Tile key={tile.id} tile={tile} TILE_SIZE={TILE_SIZE} openTile={openTile} tileRefs={tileRefs} isActive={activeTile === tile.id} isDimmed={query !== "" && !activeTile && !matchIds.has(tile.id)} focusProgress={focusProgress} />))}
       </div>
     </section>
   );

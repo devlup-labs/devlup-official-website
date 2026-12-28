@@ -1,13 +1,16 @@
 import React, { useRef, useMemo, useState, useCallback, useEffect, Suspense, useContext } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, ScrollControls, Scroll, useScroll, OrbitControls, Html, PerspectiveCamera, useGLTF } from "@react-three/drei";
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { BlendFunction } from 'postprocessing'
 import * as THREE from "three";
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Header from "./Header.jsx";
+import Cta from "./Cta.jsx";
+import { SHOW_PODCASTS } from "../config/features";
+import { CONTACT_EMAIL, GITHUB_URL, PROJECTS_URL } from "../config/links";
 import { ThemeContext } from "../App.jsx";
 import { FiMoon, FiSun } from "react-icons/fi";
 
@@ -984,12 +987,12 @@ const HUDStyles = () => (
 /* ==================== LANDING PAGE / HOME COMPONENTS ==================== */
 
 const SECTIONS = [
-  { name: "Home", tagline: "Welcome to DevlUp Labs", description: "Step into the central hub of DevlUp Labs where innovation meets creativity. Discover everything we build, explore our projects, and stay updated with our latest work. This is your starting point to navigate through our ecosystem. Designed to give you a complete overview of who we are and what we do." },
-  { name: "Timeline", tagline: "Chronicle Your Journey", description: "Track your growth and visualize your journey through meaningful milestones. From small achievements to major breakthroughs, everything is captured here. The timeline helps you reflect on progress and stay motivated. It’s a dynamic view of how far you've come and where you're headed." },
-  { name: "Videos", tagline: "Visual Learning for Developers", description: "Experience visually engaging content crafted to inspire and educate. Our videos showcase projects, tutorials, and creative explorations. Each frame is designed to deliver impact and clarity. Dive into a cinematic journey of learning and innovation." },
-  { name: "Podcast", tagline: "Voices That Resonate", description: "Listen to insightful conversations with creators, developers, and thinkers. Our podcasts dive deep into ideas, experiences, and industry trends. Each episode is designed to spark curiosity and broaden perspectives. Tune in and connect with voices that truly matter." },
-  { name: "Blogs", tagline: "Words That Inspire", description: "Explore thoughtfully written articles covering technology, ideas, and innovation. Our blogs aim to educate, inspire, and provoke meaningful thinking. Whether you're a beginner or an expert, there's something valuable for everyone. Learn, grow, and stay ahead with our insights." },
-  { name: "Team", tagline: "The Minds Behind the Vision", description: "Meet the passionate individuals who bring DevlUp Labs to life. Our team is a blend of creativity, skill, and dedication. Each member contributes uniquely to building impactful projects. Together, we strive to innovate, collaborate, and shape the future." },
+  { name: "Home", label: "Welcome", route: null, tagline: "Welcome to DevlUp Labs", description: "Step into the central hub of DevlUp Labs where innovation meets creativity. Discover everything we build, explore our projects, and stay updated with our latest work. This is your starting point to navigate through our ecosystem. Designed to give you a complete overview of who we are and what we do." },
+  { name: "Timeline", label: "Timeline", route: "/timeline", tagline: "Chronicle Your Journey", description: "Track your growth and visualize your journey through meaningful milestones. From small achievements to major breakthroughs, everything is captured here. The timeline helps you reflect on progress and stay motivated. It’s a dynamic view of how far you've come and where you're headed." },
+  { name: "Videos", label: "Videos", route: "/video", tagline: "Visual Learning for Developers", description: "Experience visually engaging content crafted to inspire and educate. Our videos showcase projects, tutorials, and creative explorations. Each frame is designed to deliver impact and clarity. Dive into a cinematic journey of learning and innovation." },
+  { name: "Podcast", label: "Podcast", route: "/podcast", comingSoon: !SHOW_PODCASTS, tagline: "Voices That Resonate", description: "Listen to insightful conversations with creators, developers, and thinkers. Our podcasts dive deep into ideas, experiences, and industry trends. Each episode is designed to spark curiosity and broaden perspectives. Tune in and connect with voices that truly matter." },
+  { name: "Blogs", label: "Blogs", route: "/blog", tagline: "Words That Inspire", description: "Explore thoughtfully written articles covering technology, ideas, and innovation. Our blogs aim to educate, inspire, and provoke meaningful thinking. Whether you're a beginner or an expert, there's something valuable for everyone. Learn, grow, and stay ahead with our insights." },
+  { name: "Team", label: "Team", route: "/team", tagline: "The Minds Behind the Vision", description: "Meet the passionate individuals who bring DevlUp Labs to life. Our team is a blend of creativity, skill, and dedication. Each member contributes uniquely to building impactful projects. Together, we strive to innovate, collaborate, and shape the future." },
 ];
 
 const X_RADIUS = 6.5, Z_RADIUS = 6.5;
@@ -1004,13 +1007,82 @@ const DISC_DATA = [0, 1, 2, 3, 4, 5].map(i => {
   };
 });
 
-function Scene({ focusedIndex, setFocusedIndex, showHologram, setShowHologram, isTransitioning, discClickedRef, cameraReturnLockRef }) {
+// On tall, narrow screens the ring is pulled in and viewed from further back so more of it fits
+const PORTRAIT_ASPECT = 0.8;
+const PORTRAIT_RING_SCALE = 0.72;
+const PORTRAIT_RING_FORWARD = 2.5;
+
+// <Scroll html> moves its content with a transform. When an off-screen link in it gets focus, the browser
+// scrolls the clipped wrapper instead of the scroller, which shifts the whole layout. Undo that and scroll properly.
+function FollowFocus() {
+  const scroll = useScroll();
+
+  useEffect(() => {
+    const { el, fixed } = scroll;
+    let frame;
+    const resetWrapper = () => { if (fixed.scrollTop !== 0) fixed.scrollTop = 0; };
+    const onFocusIn = (e) => {
+      if (!fixed.contains(e.target)) return;
+      const target = e.target;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        resetWrapper();
+        const view = el.getBoundingClientRect();
+        const rect = target.getBoundingClientRect();
+        const headerHeight = 88;
+        if (rect.top >= view.top + headerHeight && rect.bottom <= view.bottom) return;
+        const moved = view.height * (scroll.pages - 1) * scroll.offset;
+        el.scrollTop = moved + rect.top - view.top - (view.height - rect.height) / 2;
+      });
+    };
+    fixed.addEventListener("scroll", resetWrapper);
+    el.addEventListener("focusin", onFocusIn);
+    return () => {
+      cancelAnimationFrame(frame);
+      fixed.removeEventListener("scroll", resetWrapper);
+      el.removeEventListener("focusin", onFocusIn);
+    };
+  }, [scroll]);
+
+  return null;
+}
+
+function DiscLabel({ index, position, visible, onSelect, onActiveChange, buttonRef }) {
+  const { isDarkMode } = useContext(ThemeContext);
+  const scroll = useScroll();
+  const portal = useMemo(() => ({ current: scroll.el }), [scroll.el]);
+  const { label, comingSoon } = SECTIONS[index];
+
+  return (
+    <Html center position={position} portal={portal} zIndexRange={[4, 0]} style={{ visibility: visible ? "visible" : "hidden" }}>
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={(e) => { e.stopPropagation(); onSelect(index); }}
+        onPointerEnter={() => onActiveChange(index)}
+        onPointerLeave={() => onActiveChange(null)}
+        onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) onActiveChange(index); }}
+        onBlur={() => onActiveChange(null)}
+        className="group flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full"
+      >
+        <span className={`rounded-full border px-3 py-1 text-sm font-semibold whitespace-nowrap backdrop-blur-md transition group-hover:scale-110 ${isDarkMode ? 'border-white/25 bg-[#050814]/80 text-white' : 'border-slate-400 bg-white/90 text-slate-900'}`}>
+          {label}{comingSoon && <span className="font-normal"> (soon)</span>}
+        </span>
+      </button>
+    </Html>
+  );
+}
+
+function Scene({ focusedIndex, setFocusedIndex, showHologram, setShowHologram, isTransitioning, discClickedRef, cameraReturnLockRef, onNavigate, reduceMotion, isAtTop, setIsAtTop, welcomeButtonRef }) {
   const { isDarkMode } = useContext(ThemeContext);
   const floorUniforms = useMemo(() => ({ color: { value: new THREE.Color("#eeeeee") } }), []);
   const ringGroupRef = useRef();
   const [showFloor, setShowFloor] = useState(true);
-  const { gl } = useThree();
+  const { gl, size } = useThree();
+  const isPortrait = size.width / size.height < PORTRAIT_ASPECT;
   const [hoveredModelIndex, setHoveredModelIndex] = useState(null);
+  const labelRefs = useRef([]);
+  const lastFocusedRef = useRef(null);
   const isDragging = useRef(false);
   const previousX = useRef(0);
   const targetRotationY = useRef(0);
@@ -1038,7 +1110,8 @@ function Scene({ focusedIndex, setFocusedIndex, showHologram, setShowHologram, i
   useFrame((_, delta) => {
     const offset = scroll ? scroll.offset : 0;
 
-    if (focusedIndex === null && !isTransitioning && !isDragging.current) {
+    // Hold still while something is pointed at, so visitors never chase a moving target
+    if (focusedIndex === null && !isTransitioning && !isDragging.current && !reduceMotion && hoveredModelIndex === null) {
       passiveElapsed.current += delta;
       const sinceDelay = Math.max(0, passiveElapsed.current - passiveDelay);
       if (sinceDelay > 0) {
@@ -1050,6 +1123,8 @@ function Scene({ focusedIndex, setFocusedIndex, showHologram, setShowHologram, i
       passiveElapsed.current = 0;
     }
 
+    if ((offset < 0.04) !== isAtTop) setIsAtTop(offset < 0.04);
+
     if (offset < 0.8 && showHologram) {
       setShowHologram(false);
     }
@@ -1058,12 +1133,12 @@ function Scene({ focusedIndex, setFocusedIndex, showHologram, setShowHologram, i
       ringGroupRef.current.rotation.y = THREE.MathUtils.lerp(ringGroupRef.current.rotation.y, targetRotationY.current, 1 - Math.exp(-8 * delta));
       const riseHeight = offset * 30;
       const ringVisibility = 1 - THREE.MathUtils.smoothstep(offset, 0, 0.4);
-      ringGroupRef.current.scale.setScalar(ringVisibility);
-      ringGroupRef.current.position.set(0, riseHeight, -(offset * 10));
+      ringGroupRef.current.scale.setScalar(ringVisibility * (isPortrait ? PORTRAIT_RING_SCALE : 1));
+      ringGroupRef.current.position.set(0, riseHeight, (isPortrait ? PORTRAIT_RING_FORWARD : 0) - (offset * 10));
     }
 
     if (focusedIndex === null && !isTransitioning && !cameraReturnLockRef?.current) {
-      const targetZ = showHologram ? 18 : 15;
+      const targetZ = showHologram || isPortrait ? 18 : 15;
       const targetY = showHologram ? 6 : 5;
       _.camera.position.lerp(new THREE.Vector3(0, targetY, targetZ), 1 - Math.exp(-3 * delta));
       if (showHologram) _.camera.lookAt(0, 4, 10);
@@ -1078,6 +1153,10 @@ function Scene({ focusedIndex, setFocusedIndex, showHologram, setShowHologram, i
     const target = scroll.el.scrollHeight - scroll.el.clientHeight;
     const change = target - start;
     if (change <= 0) return;
+    if (reduceMotion) {
+      scroll.el.scrollTop = target;
+      return;
+    }
 
     const duration = 2500;
     const startTime = performance.now();
@@ -1091,11 +1170,47 @@ function Scene({ focusedIndex, setFocusedIndex, showHologram, setShowHologram, i
 
       if (progress < 1) {
         requestAnimationFrame(animateScroll);
+      } else {
+        welcomeButtonRef.current?.focus({ preventScroll: true });
       }
     };
 
     requestAnimationFrame(animateScroll);
   };
+
+  const activateDisc = (i) => {
+    if (i === 0) {
+      handleSmoothScrollDown();
+    } else if (focusedIndex !== i) {
+      setFocusedIndex(i);
+    } else if (!SECTIONS[i].comingSoon) {
+      onNavigate(SECTIONS[i].route);
+      setFocusedIndex(null);
+    }
+  };
+
+  const handleDiscClick = (e, i) => {
+    e.stopPropagation();
+    if (discClickedRef) discClickedRef.current = true;
+    activateDisc(i);
+  };
+
+  // When a card closes, hand keyboard focus back to the label that opened it
+  useEffect(() => {
+    if (focusedIndex !== null) {
+      lastFocusedRef.current = focusedIndex;
+      return undefined;
+    }
+    if (lastFocusedRef.current === null) return undefined;
+    const label = labelRefs.current[lastFocusedRef.current];
+    lastFocusedRef.current = null;
+    const timer = setTimeout(() => {
+      // The card is still mounted while it animates out, so focus is either on it or already lost
+      const active = document.activeElement;
+      if (active === document.body || active?.closest("[role=dialog]")) label?.focus({ preventScroll: true });
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [focusedIndex]);
 
   useEffect(() => {
     const canvas = gl.domElement;
@@ -1151,46 +1266,22 @@ function Scene({ focusedIndex, setFocusedIndex, showHologram, setShowHologram, i
                 isLightOn={focusedIndex === null || focusedIndex === i}
                 allowHoverScale={focusedIndex === null}
                 onHoverChange={(hovered) => setHoveredModelIndex(hovered ? i : null)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (discClickedRef) discClickedRef.current = true;
-
-                  if (i === 0) {
-                    handleSmoothScrollDown();
-                    return;
-                  }
-
-                  if (focusedIndex === i) {
-                    const routeMap = ["", "/timeline", "/video", "/podcast", "/blog", "/team"];
-                    navigate(routeMap[i]);
-                    setFocusedIndex(null);
-                  } else {
-                    setFocusedIndex(i);
-                  }
-                }}
+                onClick={(e) => handleDiscClick(e, i)}
+              />
+              <DiscLabel
+                index={i}
+                position={[disc.position[0], disc.position[1] - 0.75, disc.position[2]]}
+                visible={isAtTop && focusedIndex === null && !isTransitioning}
+                onSelect={activateDisc}
+                onActiveChange={setHoveredModelIndex}
+                buttonRef={(el) => { labelRefs.current[i] = el; }}
               />
               <group
                 position={disc.position}
                 name={`disc-${i}`}
                 onPointerOver={() => { setHoveredModelIndex(i); document.body.style.cursor = "pointer"; }}
                 onPointerOut={() => { setHoveredModelIndex(null); document.body.style.cursor = "default"; }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (discClickedRef) discClickedRef.current = true;
-
-                  if (i === 0) {
-                    handleSmoothScrollDown();
-                    return;
-                  }
-
-                  if (focusedIndex === i) {
-                    const routeMap = ["", "/timeline", "/video", "/podcast", "/blog", "/team"];
-                    navigate(routeMap[i]);
-                    setFocusedIndex(null);
-                  } else {
-                    setFocusedIndex(i);
-                  }
-                }}
+                onClick={(e) => handleDiscClick(e, i)}
               >
                 <AnimatedBlock visible={true} popped={hoveredModelIndex === i}>
                   {BLOCK_CONFIGS[i].render()}
@@ -1251,11 +1342,19 @@ function FloatingCard({ focusedIndex, setFocusedIndex, sidebarRef }) {
     return () => window.removeEventListener('resize', check);
   }, []);
 
-  const routeMap = ["", "/timeline", "/video", "/podcast", "/blog", "/team"];
+  const closeRef = useRef(null);
+
+  useEffect(() => {
+    if (focusedIndex === null) return undefined;
+    closeRef.current?.focus({ preventScroll: true });
+    const onKeyDown = (e) => { if (e.key === "Escape") setFocusedIndex(null); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [focusedIndex, setFocusedIndex]);
 
   const handleNavigate = () => {
     if (focusedIndex !== null && focusedIndex !== 0) {
-      navigate(routeMap[focusedIndex]);
+      navigate(SECTIONS[focusedIndex].route);
       setFocusedIndex(null);
     }
   };
@@ -1265,6 +1364,8 @@ function FloatingCard({ focusedIndex, setFocusedIndex, sidebarRef }) {
       {focusedIndex !== null && (
         <motion.div
           ref={sidebarRef}
+          role="dialog"
+          aria-labelledby="section-card-title"
           initial={isMobile ? { y: 300, opacity: 0 } : { x: 140, opacity: 0 }}
           animate={isMobile ? { y: 0, opacity: 1 } : { x: 0, opacity: 1 }}
           exit={isMobile ? { y: 300, opacity: 0 } : { x: 140, opacity: 0 }}
@@ -1272,12 +1373,12 @@ function FloatingCard({ focusedIndex, setFocusedIndex, sidebarRef }) {
             duration: 0.7,
             ease: "easeInOut",
           }}
-          className={`fixed ${isMobile ? 'left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2' : 'right-10 md:right-10 top-1/2 -translate-y-1/2'} w-[calc(100vw-3rem)] sm:w-[360px] md:w-[420px] max-h-[calc(100vh-2rem)] rounded-[1.75rem] backdrop-blur-xl z-50 flex flex-col overflow-hidden pointer-events-auto transition-all border shadow-lg ${isDarkMode ? 'bg-black/55 border-white/15 hover:bg-black/65 text-white' : 'bg-white/55 border-gray-300 hover:bg-white/65 text-slate-900'} [will-change:transform]`}
+          className={`fixed ${isMobile ? 'left-1/2 bottom-4 -translate-x-1/2' : 'right-10 md:right-10 top-1/2 -translate-y-1/2'} w-[calc(100vw-3rem)] sm:w-[360px] md:w-[420px] max-h-[calc(100vh-2rem)] rounded-[1.75rem] backdrop-blur-xl z-50 flex flex-col overflow-hidden pointer-events-auto transition-all border shadow-lg ${isDarkMode ? 'bg-black/70 border-white/15 text-white' : 'bg-white/80 border-gray-300 text-slate-900'} [will-change:transform]`}
         >
           <div className="flex-1 p-6 md:p-8 flex flex-col gap-4 overflow-y-auto">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className={`text-3xl md:text-4xl font-black text-transparent bg-clip-text tracking-tight ${isDarkMode ? 'bg-gradient-to-br from-white to-[#00E5FF]' : 'bg-gradient-to-br from-slate-950 to-slate-600'}`}>
+                <h2 id="section-card-title" className={`text-3xl md:text-4xl font-black text-transparent bg-clip-text tracking-tight ${isDarkMode ? 'bg-gradient-to-br from-white to-[#00E5FF]' : 'bg-gradient-to-br from-slate-950 to-slate-600'}`}>
                   {SECTIONS[focusedIndex].name}
                 </h2>
                 <h3 className={`text-sm md:text-lg font-bold uppercase tracking-[0.25em] mt-2 ${isDarkMode ? 'text-cyan-300' : 'text-slate-600'}`}>
@@ -1286,24 +1387,29 @@ function FloatingCard({ focusedIndex, setFocusedIndex, sidebarRef }) {
               </div>
 
               <button
+                ref={closeRef}
                 type="button"
                 aria-label="Close card"
                 onClick={(e) => {
                   e.stopPropagation();
                   setFocusedIndex(null);
                 }}
-                className={`shrink-0 w-10 h-10 rounded-full transition flex items-center justify-center ${isDarkMode ? 'border border-white/10 bg-white/5 text-white/70 hover:text-white hover:bg-white/10' : 'border border-slate-300 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-100'}`}
+                className={`shrink-0 w-11 h-11 rounded-full text-xl cursor-pointer transition flex items-center justify-center ${isDarkMode ? 'border border-white/10 bg-white/5 text-white/70 hover:text-white hover:bg-white/10' : 'border border-slate-300 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-100'}`}
               >
                 ×
               </button>
             </div>
 
-            <p className={`text-sm md:text-base leading-relaxed font-light ${isDarkMode ? 'text-slate-300' : 'text-slate-700'}`}>
+            <p className={`text-base leading-relaxed ${isDarkMode ? 'text-slate-200' : 'text-slate-800'}`}>
               {SECTIONS[focusedIndex].description}
             </p>
 
-            {focusedIndex !== 0 && (
-              <button className={`mt-auto px-5 py-3 rounded-xl transition-all text-sm md:text-base cursor-pointer border ${isDarkMode ? 'bg-cyan-500/20 hover:bg-cyan-500/40 border-cyan-400 text-cyan-300' : 'bg-slate-900/5 hover:bg-slate-900/10 border-slate-400 text-slate-800'}`} onClick={handleNavigate}>
+            {SECTIONS[focusedIndex].comingSoon && (
+              <p className={`mt-auto rounded-xl border border-dashed px-5 py-3 text-center text-base font-semibold ${isDarkMode ? 'border-cyan-300/60 text-cyan-200' : 'border-slate-500 text-slate-800'}`}>Coming soon</p>
+            )}
+
+            {focusedIndex !== 0 && !SECTIONS[focusedIndex].comingSoon && (
+              <button type="button" className={`mt-auto px-5 py-3 rounded-xl transition-all text-base cursor-pointer border ${isDarkMode ? 'bg-cyan-500/20 hover:bg-cyan-500/40 border-cyan-400 text-cyan-300' : 'bg-slate-900/5 hover:bg-slate-900/10 border-slate-400 text-slate-800'}`} onClick={handleNavigate}>
                 Go to {SECTIONS[focusedIndex].name}
               </button>
             )}
@@ -1323,7 +1429,12 @@ export default function Home() {
   const [focusedIndex, setFocusedIndex] = useState(null);
   const [showHologram, setShowHologram] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
-  const [showSciFiHUD, setShowSciFiHUD] = useState(false);
+  const [isAtTop, setIsAtTop] = useState(true); // the pedestals are showing, not the welcome panel
+  const welcomeButtonRef = useRef(null);
+  // The about page lives at /#about, so refresh, sharing and the Back button all work
+  const showAbout = useLocation().hash === "#about";
+  const reduceMotion = useReducedMotion();
+  const aboutTimerRef = useRef(null);
   const discClickedRef = useRef(false);
   const cameraReturnLockRef = useRef(false);
   const secretClickStateRef = useRef({ startTime: 0, count: 0, required: 0 });
@@ -1395,6 +1506,22 @@ export default function Home() {
     }
   };
 
+  const openAbout = () => {
+    if (isTransitioning) return;
+    if (reduceMotion) {
+      navigate("/#about");
+      return;
+    }
+    setFocusedIndex(null);
+    setIsTransitioning(true);
+    aboutTimerRef.current = setTimeout(() => {
+      navigate("/#about");
+      setIsTransitioning(false);
+    }, 3200);
+  };
+
+  useEffect(() => () => clearTimeout(aboutTimerRef.current), []);
+
   const handleLoaderComplete = () => {
     sessionStorage.setItem('loader_shown_this_session', 'true');
     setShowLoader(false);
@@ -1442,16 +1569,18 @@ export default function Home() {
 
   return (
     <>
-      {showSciFiHUD ? (
-        <SciFiHUD onClose={() => setShowSciFiHUD(false)} />
+      {showAbout ? (
+        <SciFiHUD onClose={() => navigate("/")} />
       ) : (
         <>
           {enableLoader && <Loader startAnimation={loaderStartAnimation} />}
           <div
             ref={rootRef}
-            className={`relative w-screen h-screen overflow-hidden transition-transform duration-[1200ms] ease-[cubic-bezier(0.25,0.46,0.45,0.94)] scale-100 pointer-events-auto`}
+            className={`relative w-screen h-dvh overflow-hidden transition-transform duration-[1200ms] ease-[cubic-bezier(0.25,0.46,0.45,0.94)] scale-100 pointer-events-auto`}
           >
             <button
+              type="button"
+              aria-label={isDarkMode ? "Dark theme on, switch to light" : "Light theme on, switch to dark"}
               onClick={toggleTheme}
               className={`absolute top-5 right-5 z-30 flex items-center gap-3 rounded-full px-4 py-3 shadow-lg backdrop-blur-xl transition-all hover:scale-105 ${isDarkMode ? 'bg-black/55 border border-white/15 text-white' : 'bg-white/85 border border-gray-300 text-gray-900'}`}
             >
@@ -1461,12 +1590,12 @@ export default function Home() {
               <span className="text-sm font-semibold">{isDarkMode ? 'Dark' : 'Light'}</span>
             </button>
 
-            <button className={`absolute top-5 left-5 z-30 flex items-center gap-3 rounded-full px-4 py-3 shadow-lg backdrop-blur-xl transition-all hover:scale-105 pointer-events-auto ${isDarkMode ? 'bg-black/55 border border-white/15 text-white' : 'bg-white/85 border border-gray-300 text-gray-900'}`}
+            <div className={`absolute top-5 left-5 z-30 flex items-center gap-3 rounded-full px-4 py-3 shadow-lg backdrop-blur-xl pointer-events-auto ${isDarkMode ? 'bg-black/55 border border-white/15 text-white' : 'bg-white/85 border border-gray-300 text-gray-900'}`}
             >
               <h1 className="text-sm font-semibold whitespace-nowrap">
                 DevlUp Labs
               </h1>
-            </button>
+            </div>
 
             <div className="absolute inset-0 z-[1]">
               <Canvas
@@ -1489,25 +1618,31 @@ export default function Home() {
                 performance={{ min: 0.35 }}
               >
                 <ScrollControls pages={2} damping={0.1}>
+                  <FollowFocus />
                   <Suspense fallback={null}>
-                    <Scene focusedIndex={focusedIndex} setFocusedIndex={setFocusedIndex} showHologram={showHologram} setShowHologram={setShowHologram} isTransitioning={isTransitioning} discClickedRef={discClickedRef} cameraReturnLockRef={cameraReturnLockRef} />
+                    <Scene focusedIndex={focusedIndex} setFocusedIndex={setFocusedIndex} showHologram={showHologram} setShowHologram={setShowHologram} isTransitioning={isTransitioning} discClickedRef={discClickedRef} cameraReturnLockRef={cameraReturnLockRef} onNavigate={navigate} reduceMotion={reduceMotion} isAtTop={isAtTop} setIsAtTop={setIsAtTop} welcomeButtonRef={welcomeButtonRef} />
                   </Suspense>
                   <Scroll html className="w-screen">
-                    <div className={`w-screen h-screen flex flex-col items-center justify-center transition-all duration-1000 ${isTransitioning ? 'pointer-events-none opacity-0 scale-150 duration-500' : showHologram ? 'pointer-events-none opacity-0 scale-110' : 'pointer-events-auto opacity-100 scale-100'} absolute top-[100vh]`}>
-                      <div className={`w-full h-full flex flex-col items-center justify-center p-20 text-center overflow-visible ${isDarkMode ? 'bg-gradient-to-t from-black/80 to-transparent' : 'bg-gradient-to-t from-gray-300/60 to-transparent'}`}>
-                        <h2 className={isDarkMode ? `text-8xl font-black leading-tight text-transparent bg-clip-text max-w-5xl mb-8 bg-gradient-to-r from-blue-400 via-cyan-300 to-[#00E5FF]` : `text-8xl font-black leading-tight text-transparent bg-clip-text max-w-5xl mb-8 bg-gradient-to-r from-slate-800 via-slate-700 to-slate-500`}>
+                    <div className={`absolute top-0 left-0 flex h-dvh w-screen items-end pointer-events-none transition-opacity duration-500 ${isTransitioning || focusedIndex !== null ? 'invisible opacity-0' : 'opacity-100'}`}>
+                      <div className={`w-full px-5 pt-24 pb-6 md:px-10 md:pb-9 bg-gradient-to-t to-transparent ${isDarkMode ? 'from-[#050814] via-[#050814]/75 text-white' : 'from-[#cfd5e7] via-[#cfd5e7]/80 text-slate-900'}`}>
+                        <p className="max-w-sm text-xl md:text-2xl font-medium leading-snug">IIT Jodhpur’s student-led <span className="whitespace-nowrap">open-source</span> community.</p>
+                        <p className={`mt-1 text-base ${isDarkMode ? 'text-slate-300' : 'text-slate-700'}`}>Pick an object to look around, or start here:</p>
+                        <div className="mt-4 flex flex-wrap gap-3 pointer-events-auto w-fit">
+                          <Cta href={PROJECTS_URL} onClick={(e) => e.stopPropagation()}>Explore projects</Cta>
+                          <Cta variant="secondary" onClick={(e) => { e.stopPropagation(); openAbout(); }}>About us</Cta>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className={`w-screen h-dvh flex flex-col items-center justify-center transition-all duration-1000 ${isTransitioning ? 'pointer-events-none opacity-0 scale-150 duration-500' : showHologram ? 'pointer-events-none opacity-0 scale-110' : 'pointer-events-auto opacity-100 scale-100'} absolute top-[100dvh]`}>
+                      <div className={`w-full h-full flex flex-col items-center justify-center px-6 py-20 md:p-20 text-center overflow-visible ${isDarkMode ? 'bg-gradient-to-t from-black/80 to-transparent' : 'bg-gradient-to-t from-gray-300/60 to-transparent'}`}>
+                        <h2 className={isDarkMode ? `text-[clamp(3.5rem,12vw,6rem)] font-black leading-tight text-transparent bg-clip-text max-w-5xl mb-8 bg-gradient-to-r from-blue-400 via-cyan-300 to-[#00E5FF]` : `text-[clamp(3.5rem,12vw,6rem)] font-black leading-tight text-transparent bg-clip-text max-w-5xl mb-8 bg-gradient-to-r from-slate-800 via-slate-700 to-slate-500`}>
                           DevlUp Labs
                         </h2>
-                        <p className={`text-2xl max-w-3xl font-light leading-relaxed ${isDarkMode ? 'text-slate-300' : 'text-slate-900'}`}>
+                        <p className={`text-xl md:text-2xl max-w-3xl leading-relaxed text-balance ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>
                           Welcome to DevlUp Labs, the Open Source Enthusiast Community of IIT Jodhpur.
                         </p>
-                        <button onClick={() => {
-                          setIsTransitioning(true);
-                          setTimeout(() => {
-                            setShowSciFiHUD(true);
-                            setIsTransitioning(false);
-                          }, 3200);
-                        }} className={`mt-14 px-12 py-5 rounded-full font-bold tracking-[0.2em] uppercase transition-all backdrop-blur-md ${isDarkMode ? 'bg-white/10 text-white border border-white/30 hover:bg-white/20 hover:shadow-[0_0_40px_rgba(0,229,255,0.3)]' : 'bg-slate-900/5 text-slate-900 border border-slate-300 hover:bg-slate-900/10'} hover:scale-[1.03]`}>
+                        <button ref={welcomeButtonRef} type="button" tabIndex={isAtTop ? -1 : 0} onClick={(e) => { e.stopPropagation(); openAbout(); }} className={`mt-14 px-8 md:px-12 py-5 cursor-pointer whitespace-nowrap rounded-full font-bold tracking-[0.2em] uppercase transition-all backdrop-blur-md ${isDarkMode ? 'bg-white/10 text-white border border-white/30 hover:bg-white/20 hover:shadow-[0_0_40px_rgba(0,229,255,0.3)]' : 'bg-slate-900/5 text-slate-900 border border-slate-300 hover:bg-slate-900/10'} hover:scale-[1.03]`}>
                           Explore Further
                         </button>
 
@@ -1525,13 +1660,15 @@ export default function Home() {
             <div className="absolute inset-0 z-[20] pointer-events-none">
               <button
                 type="button"
-                aria-label="Hidden login trigger left"
+                aria-hidden="true"
+                tabIndex={-1}
                 onClick={handleSecretCornerClick}
                 className="absolute top-2 left-2 w-9 h-9 pointer-events-auto opacity-0"
               />
               <button
                 type="button"
-                aria-label="Hidden login trigger right"
+                aria-hidden="true"
+                tabIndex={-1}
                 onClick={handleSecretCornerClick}
                 className="absolute top-2 right-2 w-9 h-9 pointer-events-auto opacity-0"
               />
@@ -1731,6 +1868,11 @@ function FloatingParticles({ isDarkMode }) {
   )
 }
 
+/** Progress from the hero (0) to the detail section (1), whatever the page height */
+function heroProgress(scroll) {
+  return Math.min(1, scroll.offset * (scroll.pages - 1))
+}
+
 function CameraRig({ scrollRef }) {
   const { camera } = useThree()
   const lookTarget = useMemo(() => new THREE.Vector3(-1, 0, 0), [])
@@ -1762,7 +1904,7 @@ function SceneContent({ isDarkMode }) {
   const scrollRef = useRef(0)
 
   useFrame(() => {
-    scrollRef.current = scroll.offset
+    scrollRef.current = heroProgress(scroll)
   })
 
   return (
@@ -1789,13 +1931,18 @@ function SceneContent({ isDarkMode }) {
   )
 }
 
-function ScrollHTML({ isDarkMode }) {
+function ScrollHTML({ isDarkMode, onMeasure, reduceMotion }) {
   const scroll = useScroll()
 
   const heroRef = useRef()
   const leftTextRef = useRef()
   const rightTextRef = useRef()
   const detailRef = useRef()
+  const [detailEl, setDetailEl] = useState(null)
+  const attachDetail = useCallback((el) => {
+    detailRef.current = el
+    setDetailEl(el)
+  }, [])
   const block1Ref = useRef()
   const block2Ref = useRef()
   const block3Ref = useRef()
@@ -1803,15 +1950,31 @@ function ScrollHTML({ isDarkMode }) {
   const autoBackedRef = useRef(false)
   const prevOffsetRef = useRef(0)
 
+  // Report how many viewports the content needs, so nothing is cut off on short screens
+  useEffect(() => {
+    if (!detailEl) return undefined
+    const measure = () => onMeasure((detailEl.offsetTop + detailEl.offsetHeight + 40) / window.innerHeight)
+    const observer = new ResizeObserver(measure)
+    observer.observe(detailEl)
+    window.addEventListener('resize', measure)
+    measure()
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [detailEl, onMeasure])
+
   useFrame(() => {
-    const offset = scroll.offset
+    const offset = heroProgress(scroll)
+    // The snap between hero and details is skipped for visitors who prefer less motion
+    const canSnap = !reduceMotion
 
     // Auto full-scroll when crossing threshold (downward only)
     const THRESHOLD = 0.1
     const BACK_THRESHOLD = 0.9
 
     // Back-scroll: when user scrolls up past BACK_THRESHOLD, snap back to top
-    if (!autoBackedRef.current && prevOffsetRef.current > BACK_THRESHOLD && offset <= BACK_THRESHOLD) {
+    if (canSnap && !autoBackedRef.current && prevOffsetRef.current > BACK_THRESHOLD && offset <= BACK_THRESHOLD) {
       if (typeof scroll.scrollTo === 'function') {
         scroll.scrollTo(0)
         autoBackedRef.current = true
@@ -1845,7 +2008,9 @@ function ScrollHTML({ isDarkMode }) {
       autoBackedRef.current = false
     }
 
-    if (!autoScrolledRef.current && prevOffsetRef.current < THRESHOLD && offset >= THRESHOLD) {
+    // Someone who jumped further down (End key, focus, scrollbar) is already past the snap point
+    const isShortOfDetails = scroll.el.scrollTop < scroll.el.clientHeight
+    if (canSnap && isShortOfDetails && !autoScrolledRef.current && prevOffsetRef.current < THRESHOLD && offset >= THRESHOLD) {
       // Primary API (react-three/drei)
       if (typeof scroll.scrollTo === 'function') {
         scroll.scrollTo(1)
@@ -1856,7 +2021,7 @@ function ScrollHTML({ isDarkMode }) {
       } else if (scroll && scroll.el && typeof scroll.el.scrollTo === 'function') {
         // fallback: attempt to scroll the element directly
         try {
-          scroll.el.scrollTo({ top: scroll.el.scrollHeight, behavior: 'smooth' })
+          scroll.el.scrollTo({ top: scroll.el.clientHeight, behavior: 'smooth' })
           autoScrolledRef.current = true
           // eslint-disable-next-line no-console
           console.log('[ScrollHTML] auto scroll: used scroll.el.scrollTo fallback')
@@ -1927,27 +2092,32 @@ function ScrollHTML({ isDarkMode }) {
 
   return (
     <Scroll html className="w-screen flex flex-col">
-      <div ref={heroRef} className="w-screen h-screen flex flex-col md:flex-row items-center justify-end pb-4 md:pb-0 gap-12 md:justify-between px-4 md:px-12">
-        <div className={`w-full max-w-[500px] md:max-w-none flex flex-col md:flex-row items-center justify-center md:justify-between gap-8 p-4 rounded-2xl border backdrop-blur-md ${isDarkMode ? 'bg-slate-900/40 border-slate-800/50' : 'bg-white/40 border-white/60 shadow-xl shadow-black/5'} md:bg-transparent md:border-transparent md:backdrop-blur-none md:shadow-none md:p-0 md:contents`}>
+      <div ref={heroRef} className="w-screen h-dvh flex flex-col xl:flex-row items-center justify-end pb-4 md:pb-10 xl:pb-0 gap-12 xl:justify-between px-4 xl:px-12">
+        <div className={`w-full max-w-[560px] xl:max-w-none flex flex-col xl:flex-row items-center justify-center xl:justify-between gap-3 px-5 py-6 rounded-2xl border backdrop-blur-md ${isDarkMode ? 'bg-slate-900/75 border-white/10' : 'bg-white/80 border-white/60 shadow-xl shadow-black/5'} xl:contents`}>
           <div ref={leftTextRef} className="max-w-[600px] text-center">
-            <h1 className={`${isDarkMode ? 'text-slate-300' : 'text-slate-900'} font-sans text-[clamp(2.5rem,7vw,6.5rem)] leading-[1.05] flex flex-row md:flex-col items-center justify-center gap-4 md:gap-0`}>
+            <h1 className={`${isDarkMode ? 'text-slate-300' : 'text-slate-900'} font-sans text-[clamp(2.5rem,7vw,6.5rem)] xl:text-[min(5.6vw,6.5rem)] leading-[1.05] flex flex-row xl:flex-col items-center justify-center gap-4 xl:gap-0`}>
               <span>DevlUp</span>
               <span>Labs</span>
             </h1>
           </div>
-          <div ref={rightTextRef} className={`${isDarkMode ? 'text-slate-300' : 'text-slate-900'} max-w-[450px] md:max-w-[320px] self-center text-center`}>
+          {/* On laptop-sized screens the glowing ring passes behind this text, so it keeps its own backing */}
+          <div ref={rightTextRef} className={`${isDarkMode ? 'text-slate-200 xl:max-[1600px]:bg-slate-900/80 xl:max-[1600px]:border-white/10' : 'text-slate-900 xl:max-[1600px]:bg-white/85 xl:max-[1600px]:border-white/60'} max-w-[480px] xl:max-w-[340px] self-center text-center xl:max-[1600px]:max-w-[372px] xl:max-[1600px]:rounded-2xl xl:max-[1600px]:border xl:max-[1600px]:p-4`}>
             <p className={`font-inter text-base leading-[1.75]`}>
               DevlUp Labs is a thriving student-led open source community at IIT Jodhpur. We believe in sharing of ideas and upskilling by collaboration through meaningful projects. Our focus is to deliver results with the
               highest of standards. With the aim to build an open source community through proper guidance and by encouraging self learning, the development of technology and innovation through various sessions, workshops and webinars.
             </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-3 pointer-events-auto">
+              <Cta href={PROJECTS_URL}>Explore projects</Cta>
+              <Cta href={GITHUB_URL} variant="secondary">GitHub</Cta>
+            </div>
           </div>
         </div>
       </div>
 
-      <div ref={detailRef} className="flex flex-col items-start gap-2 md:gap-6 mt-[20vw] md:mt-[7.5vw] ml-[2.5vw] max-w-[80vw] md:max-w-[40vw]">
+      <div ref={attachDetail} className={`flex flex-col items-start gap-5 md:gap-6 mt-[max(6.5rem,7.5vw)] mx-3 p-4 md:mx-5 md:p-0 md:ml-[max(1.5rem,2.5vw)] max-w-[34rem] md:max-w-[min(55vw,40rem)] xl:max-w-[40vw] max-md:rounded-2xl ${isDarkMode ? 'max-md:bg-slate-900/70' : 'max-md:bg-white/75'}`}>
         <section ref={block1Ref}>
           <h2 className={`${isDarkMode ? 'text-white' : 'text-slate-900'} text-[clamp(1.8rem,3.5vw,2.8rem)] font-light leading-[1] md:leading-[1.15] m-0`}>Learning Driven Endeavour</h2>
-          <p className={`${isDarkMode ? 'text-white/75' : 'text-slate-700'} font-inter text-base font-light leading-[1.5] md:leading-[1.75] mt-1 md:mt-2`}>
+          <p className={`${isDarkMode ? 'text-white/90' : 'text-slate-800'} font-inter text-base leading-[1.5] md:leading-[1.75] mt-1 md:mt-2`}>
             A Learning Driven Endeavour is a conscious, continuous effort to pursue knowledge, skills, or personal growth
             as the primary objective. Rather than focusing solely on a final result, it prioritizes the process of
             improvement, curiosity, and adaptation.
@@ -1958,7 +2128,7 @@ function ScrollHTML({ isDarkMode }) {
 
         <section ref={block2Ref}>
           <h2 className={`${isDarkMode ? 'text-white' : 'text-slate-900'} text-[clamp(1.8rem,3.5vw,2.8rem)] font-light leading-[1] md:leading-[1.15] m-0`}>Projects that matter to the community</h2>
-          <p className={`${isDarkMode ? 'text-white/75' : 'text-slate-700'} font-inter text-base font-light leading-[1.5] md:leading-[1.75] mt-1 md:mt-2`}>
+          <p className={`${isDarkMode ? 'text-white/90' : 'text-slate-800'} font-inter text-base leading-[1.5] md:leading-[1.75] mt-1 md:mt-2`}>
             We at devlup labs are committed to products and projects that matter,
             projects that serve a real purpose for the community.
           </p>
@@ -1969,11 +2139,24 @@ function ScrollHTML({ isDarkMode }) {
         <section ref={block3Ref}>
           <h2 className={`${isDarkMode ? 'text-white' : 'text-slate-900'} text-[clamp(1.8rem,3.5vw,2.8rem)] font-light leading-[1.15] m-0`}>Self Learning</h2>
 
-          <p className={`${isDarkMode ? 'text-white/75' : 'text-slate-700'} font-inter text-base font-light leading-[1.5] md:leading-[1.75] mt-1 md:mt-2`}>
+          <p className={`${isDarkMode ? 'text-white/90' : 'text-slate-800'} font-inter text-base leading-[1.5] md:leading-[1.75] mt-1 md:mt-2`}>
             At DevlUp Labs, self-learning is the core philosophy, fostering a culture where individuals take initiative to master new technologies.
             We maximize efficiency by ensuring the optimal utilization of available resources, enabling members to learn by building real-world projects.
           </p>
 
+        </section>
+
+        <div className={`w-full h-px bg-gradient-to-r ${isDarkMode ? 'from-white/12 via-white/4' : 'from-black/10 via-black/5'} to-transparent`} />
+
+        <section>
+          <h2 className={`${isDarkMode ? 'text-white' : 'text-slate-900'} text-[clamp(1.8rem,3.5vw,2.8rem)] font-light leading-[1.15] m-0`}>Want to build with us?</h2>
+          <p className={`${isDarkMode ? 'text-white/90' : 'text-slate-800'} font-inter text-base leading-[1.5] md:leading-[1.75] mt-1 md:mt-2`}>
+            Find a project that interests you, read its code on GitHub, or write to us at <a href={`mailto:${CONTACT_EMAIL}`} className="inline-block py-1 underline underline-offset-4">{CONTACT_EMAIL}</a>.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Cta href={PROJECTS_URL}>Explore projects</Cta>
+            <Cta href={GITHUB_URL} variant="secondary">GitHub</Cta>
+          </div>
         </section>
       </div>
     </Scroll>
@@ -1996,14 +2179,19 @@ function FixedOverlay({ onClose }) {
 
 export function SciFiHUD({ onClose }) {
   const { isDarkMode } = useContext(ThemeContext);
+  const reduceMotion = useReducedMotion();
+  const [pages, setPages] = useState(2);
+  const handleMeasure = useCallback((viewports) => {
+    setPages(Math.max(2, Math.ceil(viewports * 20) / 20));
+  }, []);
   return (
     <>
       <div
-        className={`w-screen h-screen overflow-hidden relative bg-cover bg-fixed bg-center`}
+        className={`w-screen h-dvh overflow-hidden relative bg-cover bg-fixed bg-center`}
         style={{ backgroundImage: `url('${isDarkMode ? '/bg_dark.jpeg' : '/bg_light.jpeg'}')` }}
       >
         <Header onClose={onClose} />
-        <div className="relative w-screen h-screen overflow-hidden bg-transparent">
+        <div className="relative w-screen h-dvh overflow-hidden bg-transparent">
           <Canvas
             className="absolute inset-0 w-full h-full z-[1]"
             camera={{ position: [0, 0, 0], fov: 45 }}
@@ -2022,9 +2210,10 @@ export function SciFiHUD({ onClose }) {
               <fog attach="fog" args={['#cfdcf2', 10, 22]} />
             )}
 
-            <ScrollControls pages={2} damping={0.1}>
+            <ScrollControls pages={pages} damping={0.1}>
+              <FollowFocus />
               <SceneContent isDarkMode={isDarkMode} />
-              <ScrollHTML isDarkMode={isDarkMode} />
+              <ScrollHTML isDarkMode={isDarkMode} onMeasure={handleMeasure} reduceMotion={reduceMotion} />
             </ScrollControls>
           </Canvas>
 

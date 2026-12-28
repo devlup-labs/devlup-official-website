@@ -1,21 +1,26 @@
-import { useState, useEffect, useContext } from "react";
+import { useState, useEffect, useContext, useMemo } from "react";
 import { ThemeContext } from "../App";
 import CircuitTree from "./Timeline/circuitTree";
 import RoadmapCard from "./Timeline/roadmapCard";
 import CameraRig from "./Timeline/cameraRig";
 import { getBranches } from "./Timeline/data";
+import LoadState from "./LoadState";
+
+// Two columns of cards need about 860px; below that the single-column layout is used
+const TWO_COLUMN_WIDTH = 900;
 
 export default function Timeline_Tree() {
   const { isDarkMode } = useContext(ThemeContext);
 
   const [branches, setBranches] = useState([]);
-  const [loadingBranches, setLoadingBranches] = useState(true);
+  const [status, setStatus] = useState("loading"); // loading | ready | error
+  const [attempt, setAttempt] = useState(0);
 
   const [activeCard, setActiveCard] = useState(null);
   const [cameraFocus, setCameraFocus] = useState(null);
   const [flippedCards, setFlippedCards] = useState({});
   const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth < 768 : false
+    typeof window !== "undefined" ? window.innerWidth < TWO_COLUMN_WIDTH : false
   );
 
   const handleFlip = (id, flipped) => {
@@ -29,35 +34,45 @@ export default function Timeline_Tree() {
     getBranches()
       .then((data) => {
         setBranches(data);
-        setLoadingBranches(false);
+        setStatus("ready");
       })
       .catch((err) => {
         console.error(err);
-        setLoadingBranches(false);
+        setStatus("error");
       });
-  }, []);
+  }, [attempt]);
+
+  // First card of each year, for the jump bar
+  const years = useMemo(() => {
+    const firstByYear = new Map();
+    branches.forEach((b) => { if (b.year && !firstByYear.has(b.year)) firstByYear.set(b.year, b.id); });
+    return Array.from(firstByYear, ([year, id]) => ({ year, id }));
+  }, [branches]);
+
+  const jumpToYear = (id) => {
+    const card = document.querySelector(`.roadmap-card[data-id="${id}"]`);
+    if (!card) return;
+    const top = card.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.3;
+    window.scrollTo({ top, behavior: "instant" });
+    card.querySelector("[role=button]")?.focus({ preventScroll: true });
+  };
 
   useEffect(() => {
     const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
+      setIsMobile(window.innerWidth < TWO_COLUMN_WIDTH);
     };
 
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
- if (loadingBranches) {
-  return (
-    <div className="h-screen flex items-center justify-center">
-      <div className="text-center">
-        <div className="w-16 h-16 border-4 border-blue-400 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
-        <p className="text-lg font-semibold text-white">
-          
-        </p>
-      </div>
-    </div>
+  if (status === "loading") return <LoadState loading title="Loading the timeline" />;
+  if (status === "error") return (
+    <LoadState title="The timeline didn't load" message="The site couldn't reach the server. Check your connection and try again." actionLabel="Try again" onAction={() => { setStatus("loading"); setAttempt((n) => n + 1); }} />
   );
-}
+  if (branches.length === 0) return (
+    <LoadState title="No milestones yet" message="Events and project launches will show up here." />
+  );
 
   const containerHeight = 400 + branches.length * 240;
 
@@ -67,7 +82,7 @@ export default function Timeline_Tree() {
           minHeight: containerHeight,
           backgroundImage: isDarkMode ? "url('/bg_dark.jpeg')" : "url('/bg_light.jpeg')",
       }}
-      className={`relative overflow-hidden ${isMobile ? "pt-40" : "pt-64"} transition-all duration-500 bg-cover bg-fixed bg-center`}
+      className={`relative overflow-clip ${isMobile ? "pt-40" : "pt-64"} transition-all duration-500 bg-cover bg-fixed bg-center`}
     >
       <CameraRig focus={cameraFocus} reset={!cameraFocus} />
 
@@ -82,6 +97,11 @@ export default function Timeline_Tree() {
           <p className="mt-2 text-lg text-[var(--text-primary)]">
             Defining growth through enduring milestones
           </p>
+          {years.length > 1 && (
+            <p className="mt-1 text-base text-[var(--text-primary)]">
+              {branches.length} milestones, {years[0].year} to {years[years.length - 1].year}
+            </p>
+          )}
         </div>
       </div>
  
@@ -106,6 +126,17 @@ export default function Timeline_Tree() {
           />
         ))}
       </div>
+
+      {/* Stays at the bottom of the screen while the timeline is in view */}
+      {years.length > 1 && (
+        <div className="pointer-events-none absolute inset-0 z-30 flex items-end justify-center">
+          <nav aria-label="Jump to year" className="pointer-events-auto sticky bottom-4 mx-3 mb-4 flex max-w-[calc(100vw-1.5rem)] overflow-x-auto rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 shadow-xl [scrollbar-width:none]">
+            {years.map(({ year, id }) => (
+              <button key={year} type="button" onClick={() => jumpToYear(id)} className="min-h-11 min-w-11 shrink-0 cursor-pointer rounded-full px-3 text-base font-medium text-[var(--text-primary)] transition hover:bg-sky-400/15 focus-visible:-outline-offset-2">{year}</button>
+            ))}
+          </nav>
+        </div>
+      )}
     </div>
   );
 }

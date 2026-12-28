@@ -1,13 +1,17 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useContext } from "react";
+import { ThemeContext } from "../App";
 import TopControls from "./Video/TopControls.jsx";
 import Cards from "./Video/Cards";
+import LoadState from "./LoadState";
 import { getVideos } from "../api/services.js";
 
 export default function VideosComponent() {
+  const { searchOpen } = useContext(ThemeContext);
   const [apiVideos, setApiVideos] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedTags, setSelectedTags] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState("loading"); // loading | ready | error
+  const [attempt, setAttempt] = useState(0);
 
  useEffect(() => {
   getVideos()
@@ -24,10 +28,13 @@ export default function VideosComponent() {
 
         setApiVideos(formatted);
       }
+      setStatus("ready");
     })
-    .catch(err => console.error("Error fetching videos:", err))
-    .finally(() => setLoading(false));
-}, []);
+    .catch(err => {
+      console.error("Error fetching videos:", err);
+      setStatus("error");
+    });
+}, [attempt]);
 
   const videoData = apiVideos;
 
@@ -54,40 +61,38 @@ export default function VideosComponent() {
   const suggestions = useMemo(() => {
     if (!searchTerm) return [];
     const searchLower = searchTerm.toLowerCase();
-    return videoData.filter((v) => (v.title || "").toLowerCase().includes(searchLower)).slice(0, 5);
+    return videoData
+      .filter((v) => (v.title || "").toLowerCase().includes(searchLower) && v.title !== searchTerm)
+      .slice(0, 5);
   }, [searchTerm, videoData]);
 
   return (
     <div className="min-h-screen w-full flex flex-col">
-      <div className="fixed left-0 right-0 z-[1001] flex gap-3 items-center justify-center w-full pointer-events-none top-0 h-[88px]">
-        <div className="pointer-events-auto relative">
-          <TopControls searchTerm={searchTerm} setSearchTerm={setSearchTerm} selectedTags={selectedTags} setSelectedTags={setSelectedTags} tags={tags} />
-          {searchTerm && suggestions.length > 0 && (
-            <div className="absolute top-full mt-2 w-full bg-black border border-white/10 rounded-xl shadow-xl overflow-hidden z-[9999]">
-              {suggestions.map((s, i) => (
-                <div key={s.id + i} onClick={() => setSearchTerm(s.title)} className="px-4 py-2 text-sm cursor-pointer transition bg-[var(--bg-muted)] text-white hover:bg-gray-200">{s.title}</div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+      <h1 className="sr-only">Videos</h1>
+      <TopControls searchTerm={searchTerm} setSearchTerm={setSearchTerm} selectedTags={selectedTags} setSelectedTags={setSelectedTags} tags={tags} placeholder="Search videos...">
+        {searchOpen && suggestions.length > 0 && (
+          <ul className="pointer-events-auto absolute left-0 top-full mt-2 w-full overflow-hidden rounded-xl border border-white/10 bg-[var(--bg-muted)] shadow-xl z-[9999]">
+            {suggestions.map((s, i) => (
+              <li key={s.id + i}>
+                <button type="button" onClick={() => setSearchTerm(s.title)} className="min-h-11 w-full cursor-pointer px-4 py-2 text-left text-sm text-white transition hover:bg-white/15 focus-visible:-outline-offset-2">{s.title}</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </TopControls>
 
       <div className="flex-1">
-       {loading ? (
-      <div className="absolute inset-0 flex items-center justify-center z-50 backdrop-blur-md bg-black/40">
-              <div className="flex flex-col items-center gap-4 text-center">         
-                <div className="w-16 h-16 border-4 border-blue-400 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
-                <p className="text-xl font-semibold text-white tracking-wide">
-                </p>
-              </div>
-            </div>
-  ) : filteredVideoData.length > 0 ? (
-    <Cards videos={filteredVideoData} />
-  ) : searchTerm || selectedTags.length > 0 ? (
-    <div className="min-h-screen flex items-center justify-center text-[var(--text-primary)] text-xl p-6 text-center">
-      No videos found matching your search or filter.
-    </div>
-  ) : null}
+        {status === "loading" && <LoadState loading title="Loading videos" />}
+        {status === "error" && (
+          <LoadState title="The videos didn't load" message="The site couldn't reach the server. Check your connection and try again." actionLabel="Try again" onAction={() => { setStatus("loading"); setAttempt((n) => n + 1); }} />
+        )}
+        {status === "ready" && apiVideos.length === 0 && (
+          <LoadState title="No videos yet" message="Session recordings will show up here." />
+        )}
+        {status === "ready" && apiVideos.length > 0 && filteredVideoData.length === 0 && (
+          <LoadState title="No videos match" message="Try a different word, or clear the search and filters to see everything." actionLabel="Show all videos" onAction={() => { setSearchTerm(""); setSelectedTags([]); }} />
+        )}
+        {filteredVideoData.length > 0 && <Cards videos={filteredVideoData} />}
       </div>
     </div>
   );

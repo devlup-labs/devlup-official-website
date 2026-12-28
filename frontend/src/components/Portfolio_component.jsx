@@ -4,6 +4,7 @@ import { ThemeContext } from "../App";
 import { Trash2 } from "lucide-react";
 import gsap from "gsap";
 import api from "../api/axios";
+import { SHOW_PODCASTS } from "../config/features";
 
 const EXPAND_HEIGHT = 120;
 const GLOW_OFF = "0 0 0 rgba(0,0,0,0)";
@@ -30,7 +31,7 @@ export default function PortfolioComponent() {
   const navItems = [
     { name: "Blog", path: "/blog" },
     { name: "Team", path: "/team" },
-    { name: "Podcasts", path: "/podcast" },
+    ...(SHOW_PODCASTS ? [{ name: "Podcasts", path: "/podcast" }] : []),
     { name: "Videos", path: "/video" },
     { name: "Timeline", path: "/timeline" },
   ];

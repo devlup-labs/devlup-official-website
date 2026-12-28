@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { CiSearch } from "react-icons/ci";
 
 export default function SearchBar({
@@ -6,77 +6,50 @@ export default function SearchBar({
   setSearchOpen,
   searchTerm = "",
   setSearchTerm = () => { },
+  placeholder = "Search...",
+  onSubmit,
 }) {
-
-  const [isMobile, setIsMobile] = useState(false);
+  const inputRef = useRef(null);
 
   useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
+    if (searchOpen) inputRef.current?.focus();
+  }, [searchOpen]);
 
-    handleResize();
-
-    window.addEventListener("resize", handleResize);
-
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter") onSubmit?.();
+    if (e.key === "Escape") setSearchOpen(false);
+  };
 
   return (
     <div
-      className="flex items-center relative z-[2000]"
+      className={`relative z-[2000] flex h-11 items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] pointer-events-auto transition-all duration-500 ease-out has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-sky-400 ${searchOpen ? "w-[calc(100vw-184px)] pr-4 md:w-[300px]" : "w-11"}`}
       onClick={(e) => e.stopPropagation()}
     >
-
-      <div
-        className={`
-          flex items-center
-          bg-[var(--bg-muted)]
-          border border-[var(--border-subtle)]
-          rounded-full
-          transition-all duration-500 ease-out
-          pointer-events-auto
-          overflow-hidden
-          ${searchOpen
-            ? isMobile
-              ? "w-[calc(100vw-32px)] h-10 px-4 justify-start"
-              : "w-[320px] h-10 px-4 justify-start"
-            : "w-10 h-10 justify-center"
-          }
-        `}
-        onClick={(e) => e.stopPropagation()}
+      <button
+        type="button"
+        aria-label={searchOpen ? "Close search" : "Open search"}
+        aria-expanded={searchOpen}
+        onClick={() => setSearchOpen(!searchOpen)}
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white cursor-pointer"
       >
+        <CiSearch size={20} aria-hidden="true" />
+        {!searchOpen && searchTerm && (
+          <span aria-hidden="true" className="absolute right-0 top-0 h-3 w-3 rounded-full border-2 border-[var(--bg-muted)] bg-white" />
+        )}
+      </button>
 
-        {/* SEARCH ICON */}
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setSearchOpen(!searchOpen);
-          }}
-          className="shrink-0 text-white"
-        >
-          <CiSearch size={18} />
-        </button>
-
-        {/* INPUT */}
-        <input
-          type="text"
-          placeholder="Search..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          onClick={(e) => e.stopPropagation()}
-          className={`
-            bg-transparent border-none outline-none
-            text-white text-sm
-            transition-all duration-300
-            placeholder:text-gray-400
-            ${searchOpen
-              ? "w-full ml-3 opacity-100"
-              : "w-0 opacity-0"
-            }
-          `}
-        />
-      </div>
+      <input
+        ref={inputRef}
+        type="text"
+        aria-label={placeholder.replace(/\.+$/, "")}
+        placeholder={placeholder}
+        value={searchTerm}
+        tabIndex={searchOpen ? 0 : -1}
+        onChange={(e) => setSearchTerm(e.target.value)}
+        onKeyDown={handleKeyDown}
+        autoComplete="off"
+        className={`min-w-0 border-none bg-transparent text-base text-white outline-none focus-visible:shadow-none transition-all duration-300 placeholder:text-white/75 md:text-sm ${searchOpen ? "w-full opacity-100" : "w-0 opacity-0"}`}
+      />
     </div>
   );
 }
